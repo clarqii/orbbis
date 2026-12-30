@@ -581,7 +581,7 @@ async function addWarning(guild, user, reason, by) {
   const member = await guild.members.fetch(user.id).catch(() => null);
   const done = Boolean(member && member[punishment.can]) && await punishment.run(member, t(`${count} avisos`, `${count} warnings`)).then(() => true, err => { console.warn(`${user.username}: ${err.message}`); return false; });
   if (done && punishment.leaves) { delete data.warnings[key]; saveData(); }
-  return { count, note: done ? t(`Punição automática: ${punishment.name}.`, `Automatic punishment: ${punishment.name}.`) : t(`Deveria ${punishment.name}, mas não consegui. Confira o cargo do bot.`, `Should ${punishment.name}, but I could not. Check the bot role.`) };
+  return { count, note: done ? t(`Punição automática: ${punishment.name}.`, `Automatic punishment: ${punishment.name}.`) : user.id === guild.ownerId ? t('O Discord não deixa punir o dono do servidor.', 'Discord does not allow punishing the server owner.') : t(`Deveria ${punishment.name}, mas não consegui. Confira o cargo do bot.`, `Should ${punishment.name}, but I could not. Check the bot role.`) };
 }
 
 // ── Níveis ──
@@ -748,7 +748,7 @@ async function endPoll(message, item) {
   const count = emoji => Math.max((message.reactions.cache.find(r => sameEmoji(r, emoji))?.count || 1) - 1, 0);
   const yes = count(item.yes);
   const no = count(item.no);
-  const result = yes === no ? t('Empate', 'Tie') : yes > no ? t('O sim venceu', 'Yes wins') : t('O não venceu', 'No wins');
+  const result = !yes && !no ? t('Ninguém votou.', 'Nobody voted.') : yes === no ? t('Empate', 'Tie') : yes > no ? t('O sim venceu', 'Yes wins') : t('O não venceu', 'No wins');
   return message.reply({ embeds: [embed({ title: t('Resultado da enquete', 'Poll results'), desc: `${item.question}\n${item.yes} **${yes}**  ${item.no} **${no}**\n${result}` })] });
 }
 
@@ -819,6 +819,7 @@ async function punish(i, permission, ability, verb, action) {
   const reason = i.options.getString('reason') || t('Sem motivo informado', 'No reason provided');
   const member = await i.guild.members.fetch(target.id).catch(() => null);
   if (!member) return i.reply(privately(t('Não encontrei esse membro.', 'Member not found.')));
+  if (target.id === i.guild.ownerId) return i.reply(privately(t('O Discord não deixa punir o dono do servidor.', 'Discord does not allow punishing the server owner.')));
   if (!member[ability]) return i.reply(privately(t('Não consigo punir esse membro. Suba o cargo do bot acima do cargo dele.', 'I cannot do that to this member. Move the bot role above theirs.')));
   if (sys.moderation.mod_dm_on_punish) await target.send(t(`Você foi ${verb} em **${i.guild.name}**. Motivo: ${reason}`, `You were ${verb} in **${i.guild.name}**. Reason: ${reason}`)).catch(() => {});
   try {
@@ -946,31 +947,33 @@ const bannedWords = (sys.automod ? sys.automod.automod_words : '').normalize('NF
   return new RegExp(`${w.startsWith('*') ? '' : `(?<!${LETTER})`}${core}${w.endsWith('*') ? '' : `(?!${LETTER})`}`, 'iu');
 });
 
+// Devolve as mensagens para apagar, ou null
 function breaksRules(msg) {
   const cfg = sys.automod;
-  if (cfg.automod_ignore_staff && msg.member.permissions.has(PermissionFlagsBits.ManageMessages)) return false;
+  if (cfg.automod_ignore_staff && msg.member.permissions.has(PermissionFlagsBits.ManageMessages)) return null;
   const text = msg.content.normalize('NFC').toLowerCase();
-  if (bannedWords.some(word => word.test(text))) return true;
-  if (cfg.automod_anti_invite && /discord(?:app)?\.com\/invite\/|discord\.gg\//.test(text)) return true;
+  if (bannedWords.some(word => word.test(text))) return [msg];
+  if (cfg.automod_anti_invite && /discord(?:app)?\.com\/invite\/|discord\.gg\//.test(text)) return [msg];
   if (cfg.automod_anti_spam) {
     const key = `${msg.guild.id}:${msg.author.id}`;
     const now = Date.now();
-    const times = [...(recentMessages.get(key) || []).filter(time => now - time < 5000), now];
-    recentMessages.set(key, times);
-    if (times.length >= 5) { recentMessages.delete(key); return true; }
+    const sent = [...(recentMessages.get(key) || []).filter(x => now - x.time < 5000), { time: now, msg }];
+    recentMessages.set(key, sent);
+    if (sent.length >= 5) { recentMessages.delete(key); return sent.map(x => x.msg); }
   }
-  return false;
+  return null;
 }
 if (sys.automod && sys.automod.automod_anti_spam) {
-  setInterval(() => { for (const [key, times] of recentMessages) if (Date.now() - times.at(-1) > 5000) recentMessages.delete(key); }, MINUTE).unref();
+  setInterval(() => { for (const [key, sent] of recentMessages) if (Date.now() - sent.at(-1).time > 5000) recentMessages.delete(key); }, MINUTE).unref();
 }
 
 client.on(Events.MessageCreate, async msg => {
   if (msg.author.bot || !msg.guild || !msg.member) return;
   try {
-    if (sys.automod && breaksRules(msg)) {
+    const broken = sys.automod && breaksRules(msg);
+    if (broken) {
       const cfg = sys.automod;
-      await msg.delete().catch(() => {});
+      await Promise.all(broken.map(m => m.delete().catch(() => {})));
       const notice = await msg.channel.send(fill(cfg.automod_warn_msg, msg.member)).catch(() => null);
       if (notice) setTimeout(() => notice.delete().catch(() => {}), 5000);
       const punishments = {
