@@ -88,6 +88,14 @@ const Site = (() => {
     return `<div class="msg">${avatar}<div>${m.used ? `<div class="used">${s.user} ${t('usou', 'used')} <b>${esc(m.used)}</b></div>` : ''}<div class="who">${m.person ? s.user : `${esc(bot.name || t('Meu bot', 'My bot'))} <i>APP</i>`} <time>21:04</time></div>${m.text ? `<div class="txt${m.gone ? ' gone' : ''}">${format(m.text)}</div>` : ''}${m.embed ? embedHtml(m.embed) : ''}${(m.buttons || []).map(b => `<span class="dbtn" data-press="${esc(b.id)}">${esc(b.text)}</span>`).join('')}${(m.reacts || []).map(r => `<span class="react">${esc(r)}</span>`).join('')}</div></div>`;
   }
 
+  const num = n => n.toLocaleString(t('pt-BR', 'en-US'));
+  const coins = (cfg, n) => `${cfg.economy_emoji} **${num(n)}** ${cfg.economy_name}`.trim();
+  function shopMessage(cfg) {
+    const items = cfg.economy_shop.map((x, i) => ({ ...x, i })).filter(x => x.role.trim() && Number(x.price));
+    if (!items.length) return { used: '/shop', text: t('A loja está vazia.', 'The shop is empty.') };
+    return { used: '/shop', embed: { title: t('Loja', 'Shop'), desc: `${items.map(x => `${x.emoji} **${x.role}**: ${num(Number(x.price))} ${cfg.economy_name}`.trim()).join('\n')}\n\n${t('Clique para comprar.', 'Click to buy.')}` }, buttons: items.map(x => ({ id: `buy:${x.i}`, text: `${x.emoji} ${x.role}`.trim() })) };
+  }
+
   function systemDemo(id, cfg, bot) {
     const s = sample();
     const show = (...list) => list.map(m => message(bot, m)).join('');
@@ -104,11 +112,13 @@ const Site = (() => {
       case 'tickets': return show({ embed: { title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc }, buttons: [{ id: 'ticket', text: `${cfg.tickets_btn_emoji} ${cfg.tickets_btn_label}`.trim() }] });
       case 'roles': return show({ embed: { title: cfg.roles_title, desc: cfg.roles_desc }, buttons: cfg.roles_list.map((x, i) => ({ id: `role:${i}`, text: `${x.emoji} ${x.name || x.role}`.trim(), on: x.role.trim() })).filter(b => b.on) });
       case 'verify': return show({ embed: { title: cfg.verify_title, desc: cfg.verify_desc }, buttons: [{ id: 'verify', text: `${cfg.verify_btn_emoji} ${cfg.verify_btn_label}`.trim() }] });
+      case 'levels': return show({ text: String(cfg.levels_msg).replaceAll('{level}', '5') }, { used: '/rank', embed: { title: s.user, desc: t('**Nível 5**, 3º lugar\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP', '**Level 5**, #3\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP') } });
+      case 'economy': return show({ used: '/daily', embed: { title: t('Prêmio do dia', 'Daily reward'), desc: `+ ${coins(cfg, cfg.economy_daily + 2 * cfg.economy_streak)}\n${t(`Sequência de 3 dias${cfg.economy_streak ? `, com bônus de ${num(2 * cfg.economy_streak)}` : ''}.`, `3-day streak${cfg.economy_streak ? `, with a bonus of ${num(2 * cfg.economy_streak)}` : ''}.`)}` } }, shopMessage(cfg));
       case 'giveaway': return show({ used: '/giveaway start', embed: { title: t('Sorteio', 'Giveaway'), desc: t(`**Prêmio:** Nitro de um mês\nReaja com ${cfg.giveaway_emoji} para participar\n**Termina:** em ${cfg.giveaway_duration} minutos`, `**Prize:** One month of Nitro\nReact with ${cfg.giveaway_emoji} to enter\n**Ends:** in ${cfg.giveaway_duration} minutes`) }, reacts: [`${cfg.giveaway_emoji} 24`] });
       case 'polls': return show({ used: '/poll', embed: { title: t('Noite de filme na sexta?', 'Movie night on Friday?') }, reacts: [`${cfg.polls_yes} 17`, `${cfg.polls_no} 4`] });
       default: return show({ used: '/serverinfo', embed: { title: s.server, desc: t(`**Membros:** ${s.count}\n**Canais:** 14\n**Cargos:** 6`, `**Members:** ${s.count}\n**Channels:** 14\n**Roles:** 6`) } });
     }
   }
 
-  return { t, esc, icon, store, message, systemDemo, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
+  return { t, esc, icon, store, message, systemDemo, shopMessage, num, coins, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
 })();

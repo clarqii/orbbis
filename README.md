@@ -11,35 +11,38 @@ Escolha o que o bot faz, veja como fica no Discord e baixe pronto para ligar. É
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/editor-claro.png">
-  <img src=".github/readme/editor-escuro.png" width="100%" alt="Editor do Orbbis com sistemas ligados, a prévia de um painel de cargos e o chat de teste respondendo">
+  <img src=".github/readme/editor-escuro.png" width="100%" alt="Editor do Orbbis com sistemas ligados, a prévia do aviso de nível e o chat de teste respondendo">
 </picture>
 
-## Doze sistemas para ligar
+## Quatorze sistemas para ligar
 
 <table>
 <tr>
 <td width="33%" valign="top"><img src=".github/readme/icons/welcome.svg" width="28" height="28" alt=""><br><b>Boas-vindas</b><br>Recebe cada pessoa que entra.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/goodbye.svg" width="28" height="28" alt=""><br><b>Despedida</b><br>Avisa quando alguém sai.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/automod.svg" width="28" height="28" alt=""><br><b>Auto-moderação</b><br>Apaga palavras proibidas, convites e spam.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/levels.svg" width="28" height="28" alt=""><br><b>Níveis</b><br>Dá XP a quem conversa e cargos a quem sobe.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/moderation.svg" width="28" height="28" alt=""><br><b>Moderação</b><br>Bane, expulsa, silencia e avisa.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/economy.svg" width="28" height="28" alt=""><br><b>Economia</b><br>Moeda própria, prêmio diário e loja de cargos.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/automod.svg" width="28" height="28" alt=""><br><b>Auto-moderação</b><br>Apaga palavras proibidas, convites e spam.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/moderation.svg" width="28" height="28" alt=""><br><b>Moderação</b><br>Bane, silencia e avisa, com punição automática.</td>
+</tr>
+<tr>
 <td width="33%" valign="top"><img src=".github/readme/icons/logs.svg" width="28" height="28" alt=""><br><b>Registros</b><br>Guarda entradas, saídas e mensagens alteradas.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/autorole.svg" width="28" height="28" alt=""><br><b>Cargo automático</b><br>Dá um cargo a quem acabou de entrar.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/tickets.svg" width="28" height="28" alt=""><br><b>Tickets</b><br>Abre um canal privado para cada pedido.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/roles.svg" width="28" height="28" alt=""><br><b>Cargos por botão</b><br>Cada pessoa escolhe os seus clicando.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/verify.svg" width="28" height="28" alt=""><br><b>Verificação</b><br>Libera o servidor para quem clicar.</td>
 </tr>
 <tr>
+<td width="33%" valign="top"><img src=".github/readme/icons/verify.svg" width="28" height="28" alt=""><br><b>Verificação</b><br>Libera o servidor para quem clicar.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/tickets.svg" width="28" height="28" alt=""><br><b>Tickets</b><br>Abre um canal privado para cada pedido.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/giveaway.svg" width="28" height="28" alt=""><br><b>Sorteios</b><br>Sorteia um prêmio entre quem reagir.</td>
+</tr>
+<tr>
 <td width="33%" valign="top"><img src=".github/readme/icons/polls.svg" width="28" height="28" alt=""><br><b>Enquetes</b><br>Pergunta algo e conta os votos.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/info.svg" width="28" height="28" alt=""><br><b>Informações</b><br>Comandos sobre o servidor e os membros.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Seus comandos</b><br>Com texto, cartão, cor e imagem.</td>
 </tr>
 </table>
-
-Você também cria os seus próprios comandos, com texto, cartão, cor e imagem.
 
 ## Do zero ao bot ligado
 

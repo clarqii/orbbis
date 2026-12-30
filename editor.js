@@ -240,7 +240,11 @@
     if (f.type === 'color') return wrap(colorField(attrs, id, value));
     if (f.type === 'select') return wrap(`<select ${attrs}>${Object.entries(f.options).map(([k, v]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`);
     if (f.type === 'image') return `<div class="field"><label for="${id}">${name}</label>${imageField(id, value).replace(`id="${id}"`, attrs)}</div>`;
-    if (f.type === 'rows') return `<div class="field"><span class="label">${name}</span>${hint}${value.map((row, i) => `<div class="cat" data-i="${i}">${f.cols.map(([key, col], n) => `<input data-sys="${sys}" data-f="${f.id}" data-col="${key}" value="${esc(row[key])}" ${n ? `placeholder="${label(col)}"` : ''} aria-label="${label(col)}, ${label(f.item)} ${i + 1}" maxlength="${n ? 100 : 60}">`).join('')}<button class="x" type="button" data-act="del-row" data-sys="${sys}" data-f="${f.id}" data-i="${i}" aria-label="${t('Apagar', 'Delete')} ${label(f.item)} ${i + 1}">${icon('trash')}</button></div>`).join('')}${value.length < 25 ? `<button class="btn small quiet" type="button" data-act="add-row" data-sys="${sys}" data-f="${f.id}">${icon('plus')}${t('Adicionar', 'Add')} ${label(f.item)}</button>` : ''}</div>`;
+    if (f.type === 'rows') return `<div class="field"><span class="label">${name}</span>${hint}${value.map((row, i) => `<div class="cat${f.cols.length < 3 ? ' two' : ''}" data-i="${i}">${f.cols.map(([key, col, kind]) => {
+      const at = `data-sys="${sys}" data-f="${f.id}" data-col="${key}" aria-label="${label(col)}, ${label(f.item)} ${i + 1}"`;
+      if (kind && kind !== 'number') return `<select ${at}>${Object.entries(kind).map(([k, v]) => `<option value="${k}" ${k === row[key] ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
+      return `<input ${at} value="${esc(row[key])}" ${key === 'emoji' ? 'maxlength="60"' : `placeholder="${label(col)}" ${kind ? 'inputmode="numeric" maxlength="9"' : 'maxlength="100"'}`}>`;
+    }).join('')}<button class="x" type="button" data-act="del-row" data-sys="${sys}" data-f="${f.id}" data-i="${i}" aria-label="${t('Apagar', 'Delete')} ${label(f.item)} ${i + 1}">${icon('trash')}</button></div>`).join('')}${value.length < 25 ? `<button class="btn small quiet" type="button" data-act="add-row" data-sys="${sys}" data-f="${f.id}">${icon('plus')}${t('Adicionar', 'Add')} ${label(f.item)}</button>` : ''}</div>`;
     return wrap(`<input ${attrs} value="${esc(value)}" placeholder="${esc(f.placeholder)}">`);
   }
   function drawSystems() {
@@ -250,10 +254,11 @@
       return `<div class="sys k k-${id} ${on ? 'on' : ''} ${justOn === id ? 'just' : ''}"><div class="sys-head">${icon(id)}<div class="grow"><h3 id="n-${id}">${label(s.name)}</h3><p>${label(s.desc)}</p></div>${on ? `<button class="btn small quiet" type="button" data-act="open-sys" data-id="${id}" aria-expanded="${open}" aria-label="${t('Opções de', 'Options for')} ${label(s.name)}">${open ? t('Fechar', 'Close') : t('Opções', 'Options')}</button>` : ''}<label class="switch"><input type="checkbox" role="switch" data-toggle="${id}" aria-labelledby="n-${id}" ${on ? 'checked' : ''}></label></div>${on && open ? `<div class="sys-body">${s.note ? `<p class="note">${label(s.note)}</p>` : ''}${s.fields.map(f => fieldHtml(id, f)).join('')}</div>` : ''}</div>`;
     }).join('');
   }
+  const numeric = (sys, f, col) => C.SYSTEMS[sys].fields.find(x => x.id === f).cols.find(x => x[0] === col)[2] === 'number';
   function updateField(e) {
     const { sys, f, col } = e.target.dataset;
     if (col) {
-      project.systemsConfig[sys][f][e.target.closest('.cat').dataset.i][col] = e.target.value;
+      project.systemsConfig[sys][f][e.target.closest('.cat').dataset.i][col] = e.target.value = numeric(sys, f, col) ? e.target.value.replace(/\D/g, '') : e.target.value;
       shownSystem = sys;
     } else if (sys) {
       const field = C.SYSTEMS[sys].fields.find(x => x.id === f);
@@ -291,11 +296,11 @@
     render: ['Liga pelo GitHub, como Background Worker.', 'Deploys from GitHub, as a Background Worker.'],
     digitalocean: ['Um servidor só seu, para quem já usa terminal.', 'Your own server, for people used to the terminal.'],
   };
-  // Avisos, sorteios e enquetes ficam em um arquivo ao lado do bot, e cada hospedagem trata isso de um jeito
+  // Avisos, níveis, moedas e sorteios ficam em um arquivo ao lado do bot, e cada hospedagem trata isso de um jeito
   const DATA_TEXT = {
-    discloud: ['Ao atualizar o bot na Discloud, use o commit. Ele mantém o arquivo com os avisos, sorteios e enquetes.', 'When updating the bot on Discloud, use commit. It keeps the file with warnings, giveaways and polls.'],
-    railway: ['Para não perder avisos, sorteios e enquetes ao atualizar o bot, adicione um Volume no Railway. O passo a passo vai no ZIP.', 'To keep warnings, giveaways and polls when you update the bot, add a Volume on Railway. The steps are in the ZIP.'],
-    render: ['O Render apaga os arquivos do bot a cada reinício. Sem um disco pago, os avisos, sorteios e enquetes em andamento se perdem. O passo a passo vai no ZIP.', 'Render erases the bot files on every restart. Without a paid disk, warnings and running giveaways and polls are lost. The steps are in the ZIP.'],
+    discloud: ['Ao atualizar o bot na Discloud, use o commit. Ele mantém o arquivo com os avisos, níveis, moedas e sorteios.', 'When updating the bot on Discloud, use commit. It keeps the file with warnings, levels, coins and giveaways.'],
+    railway: ['Para não perder avisos, níveis, moedas e sorteios ao atualizar o bot, adicione um Volume no Railway. O passo a passo vai no ZIP.', 'To keep warnings, levels, coins and giveaways when you update the bot, add a Volume on Railway. The steps are in the ZIP.'],
+    render: ['O Render apaga os arquivos do bot a cada reinício. Sem um disco pago, os avisos, níveis, moedas e sorteios se perdem. O passo a passo vai no ZIP.', 'Render erases the bot files on every restart. Without a paid disk, warnings, levels, coins and giveaways are lost. The steps are in the ZIP.'],
   };
   function drawDownload() {
     el('s4').dataset.shape = downloaded ? 'robot' : 'download';
@@ -483,7 +488,7 @@
     'del-cmd': d => { const c = project.commands[d.i]; if (confirm(t(`Apagar o comando ${c.prefix}${c.name}?`, `Delete the ${c.prefix}${c.name} command?`))) { project.commands.splice(d.i, 1); drawCommands(); changed(); } },
     'cancel-cmd': () => { draft = null; drawCommands(); preview(); },
     'open-sys': d => { openSystem = openSystem === d.id ? null : d.id; shownSystem = d.id; drawSystems(); preview(); el('systems').querySelector(`[data-act=open-sys][data-id=${d.id}]`).focus({ preventScroll: true }); },
-    'add-row': d => { const list = project.systemsConfig[d.sys][d.f]; list.push(Object.fromEntries(C.SYSTEMS[d.sys].fields.find(f => f.id === d.f).cols.map(([key]) => [key, '']))); shownSystem = d.sys; drawSystems(); changed(); [...document.querySelectorAll(`[data-f="${d.f}"][data-col=name]`)].at(-1).focus(); },
+    'add-row': d => { const list = project.systemsConfig[d.sys][d.f]; list.push(Object.fromEntries(C.SYSTEMS[d.sys].fields.find(f => f.id === d.f).cols.map(([key, , kind]) => [key, kind && kind !== 'number' ? Object.keys(kind)[0] : '']))); shownSystem = d.sys; drawSystems(); changed(); [...document.querySelectorAll(`input[data-f="${d.f}"]`)].at(-1).closest('.cat').querySelector('input:not([data-col=emoji])').focus(); },
     'del-row': d => { project.systemsConfig[d.sys][d.f].splice(d.i, 1); shownSystem = d.sys; drawSystems(); changed(); },
     download: downloadBot,
     export: exportProject,

@@ -10,6 +10,10 @@ const OrbbisCore = (() => {
   // Lista de linhas com colunas: [chave, nome da coluna]. A primeira é sempre o emoji
   const rows = (id, label, item, cols, def) => ({ id, type: 'rows', label, item, cols: [['emoji', 'Emoji'], ...cols], def });
 
+  // O mesmo, sem o emoji. O terceiro item diz o que cabe na coluna: 'number' ou uma lista de opções
+  const table = (id, label, item, cols, def, hint) => ({ id, type: 'rows', label, item, cols, def: [def, def], hint });
+  const PUNISHMENTS = { mute10: ['Silenciar por 10 minutos', 'Mute for 10 minutes'], mute60: ['Silenciar por 1 hora', 'Mute for 1 hour'], mute1440: ['Silenciar por 1 dia', 'Mute for 1 day'], mute10080: ['Silenciar por 7 dias', 'Mute for 7 days'], kick: ['Expulsar', 'Kick'], ban: ['Banir', 'Ban'] };
+
   const CHANNEL = ['Canal (nome ou ID)', 'Channel (name or ID)'];
   const LOG = ['Canal de registros (nome ou ID)', 'Log channel (name or ID)'];
 
@@ -42,7 +46,7 @@ const OrbbisCore = (() => {
       commands: [],
       fields: [
         { ...area('automod_words', ['Palavras proibidas, separadas por vírgula', 'Banned words, separated by commas']), hint: ['Bloqueia a palavra inteira. Com * no fim, pega também as variações: chat* bloqueia chato e chatice.', 'Blocks the whole word. Add * at the end to catch variations: spam* blocks spammer and spamming.'] },
-        { id: 'automod_action', type: 'select', label: ['O que fazer com quem escreveu', 'What to do with the author'], def: 'warn', options: { warn: ['Só avisar', 'Just warn'], timeout: ['Silenciar por 5 minutos', 'Timeout for 5 minutes'], kick: ['Expulsar', 'Kick'], ban: ['Banir', 'Ban'] } },
+        { id: 'automod_action', type: 'select', label: ['O que fazer com quem escreveu', 'What to do with the author'], def: 'warn', options: { warn: ['Só avisar', 'Just warn'], strike: ['Dar um aviso que conta na punição automática', 'Give a warning that counts for automatic punishment'], timeout: ['Silenciar por 5 minutos', 'Timeout for 5 minutes'], kick: ['Expulsar', 'Kick'], ban: ['Banir', 'Ban'] } },
         text('automod_warn_msg', ['Aviso no canal', 'Warning in the channel'], ['{user}, essa mensagem não é permitida aqui.', '{user}, that message is not allowed here.']),
         toggle('automod_anti_invite', ['Bloquear convites de outros servidores', 'Block invites to other servers'], true),
         toggle('automod_anti_spam', ['Bloquear 5 mensagens em 5 segundos', 'Block 5 messages in 5 seconds'], true),
@@ -51,11 +55,12 @@ const OrbbisCore = (() => {
       ],
     },
     moderation: {
-      name: ['Moderação', 'Moderation'], desc: ['Banir, expulsar, silenciar e avisar por comando.', 'Ban, kick, mute and warn with commands.'],
+      name: ['Moderação', 'Moderation'], desc: ['Banir, silenciar e avisar, com punição automática.', 'Ban, mute and warn, with automatic punishment.'],
       commands: ['ban', 'kick', 'mute', 'warn', 'warnings', 'clearwarn', 'purge'],
       fields: [
         text('mod_log_channel', LOG, 'mod-logs', 'mod-logs'),
-        number('mod_warn_threshold', ['Avisos até a expulsão automática (0 desliga)', 'Warnings before auto-kick (0 turns it off)'], 3, 100),
+        table('mod_steps', ['Punição automática por avisos', 'Automatic punishment for warnings'], ['punição', 'punishment'], [['count', ['Avisos', 'Warnings'], 'number'], ['action', ['Punição', 'Punishment'], PUNISHMENTS]], [{ count: '3', action: 'mute60' }, { count: '5', action: 'kick' }], ['Em cada linha: quantos avisos e o que acontece. Sem linhas, o bot só conta os avisos.', 'In each row: how many warnings and what happens. With no rows, the bot only counts warnings.']),
+        number('mod_warn_days', ['Avisos vencem depois de quantos dias (0 nunca)', 'Warnings expire after how many days (0 never)'], 30, 3650),
         toggle('mod_dm_on_punish', ['Avisar a pessoa punida no privado', 'DM the punished member'], true),
       ],
     },
@@ -132,6 +137,40 @@ const OrbbisCore = (() => {
         text('verify_log_channel', LOG, '', 'logs'),
       ],
     },
+    levels: {
+      name: ['Níveis', 'Levels'], desc: ['Dá XP a quem conversa e cargos a quem sobe de nível.', 'Gives XP for chatting and roles for leveling up.'],
+      commands: ['rank', 'leaderboard', 'setlevel'],
+      fields: [
+        number('levels_xp', ['XP por mensagem, em média', 'XP per message, on average'], 20, 1000),
+        { ...number('levels_cooldown', ['Segundos entre uma mensagem que conta e outra', 'Seconds between messages that count'], 60, 3600), hint: ['Evita que alguém suba de nível fazendo spam. O nível 1 pede 100 XP, e cada nível pede um pouco mais.', 'Keeps people from leveling up with spam. Level 1 takes 100 XP, and each level takes a bit more.'] },
+        { id: 'levels_where', type: 'select', label: ['Onde avisar que alguém subiu', 'Where to announce a level up'], def: 'here', options: { here: ['No canal da conversa', 'In the same channel'], channel: ['Em um canal só para isso', 'In a specific channel'], off: ['Não avisar', 'Do not announce'] } },
+        text('levels_channel', ['Canal dos avisos (se escolheu um só para isso)', 'Announcement channel (if you picked a specific one)'], '', 'niveis'),
+        { ...area('levels_msg', ['Mensagem ao subir de nível', 'Level up message'], ['{user} chegou ao **nível {level}**!', '{user} reached **level {level}**!'], true), hint: ['Use {level} para mostrar o nível.', 'Use {level} to show the level.'] },
+        table('levels_rewards', ['Cargos por nível', 'Level roles'], ['cargo', 'role'], [['level', ['Nível', 'Level'], 'number'], ['role', ['Cargo no servidor', 'Role in the server']]], [], ['Crie os cargos no servidor primeiro e escreva o nome igual. Cargos com permissões de equipe não são entregues.', 'Create the roles in the server first and write the same name. Roles with staff permissions are not given.']),
+        toggle('levels_stack', ['Manter os cargos dos níveis anteriores', 'Keep the roles from earlier levels'], true),
+        text('levels_ignore', ['Canais que não dão XP, separados por vírgula', 'Channels that give no XP, separated by commas'], '', 'comandos, spam'),
+      ],
+    },
+    economy: {
+      name: ['Economia', 'Economy'], desc: ['Moeda do servidor, prêmio diário e loja de cargos.', 'Server currency, daily reward and role shop.'],
+      commands: ['balance', 'daily', 'work', 'pay', 'bet', 'shop', 'richest', 'coins'],
+      note: ['É tudo de brincadeira: as moedas só valem dentro do servidor. A equipe usa /coins para dar ou tirar moedas.', 'It is all for fun: coins are only worth something inside the server. The team uses /coins to give or take coins.'],
+      fields: [
+        text('economy_name', ['Nome da moeda, no plural', 'Currency name, plural'], ['moedas', 'coins']),
+        text('economy_emoji', ['Emoji da moeda', 'Currency emoji'], '🪙'),
+        number('economy_start', ['Saldo de quem começa', 'Starting balance'], 100, 1000000),
+        number('economy_daily', ['Prêmio diário', 'Daily reward'], 200, 1000000),
+        { ...number('economy_streak', ['Bônus por dia seguido', 'Bonus per day in a row'], 25, 100000), hint: ['Cresce por até 6 dias seguidos e recomeça se a pessoa faltar.', 'Grows for up to 6 days in a row and restarts if the person misses a day.'] },
+        number('economy_work', ['Ganho por trabalho, em média', 'Earnings per job, on average'], 80, 1000000),
+        number('economy_work_cooldown', ['Minutos entre um trabalho e outro', 'Minutes between jobs'], 60, 10080),
+        toggle('economy_bet', ['Permitir /bet: dobra ou perde o valor', 'Allow /bet: double or nothing'], true),
+        number('economy_bet_max', ['Aposta máxima (0 sem limite)', 'Highest bet (0 for no limit)'], 1000, 1000000000),
+        { ...rows('economy_shop', ['Loja de cargos', 'Role shop'], ['item', 'item'], [['role', ['Cargo no servidor', 'Role in the server']], ['price', ['Preço', 'Price'], 'number']], [
+          [{ emoji: '🌟', role: 'VIP', price: '5000' }, { emoji: '🎨', role: 'Colorido', price: '2000' }],
+          [{ emoji: '🌟', role: 'VIP', price: '5000' }, { emoji: '🎨', role: 'Colorful', price: '2000' }],
+        ]), hint: ['Em cada linha: emoji, cargo e preço. Crie os cargos no servidor com o mesmo nome.', 'In each row: emoji, role and price. Create the roles in the server with the same name.'] },
+      ],
+    },
     giveaway: {
       name: ['Sorteios', 'Giveaways'], desc: ['Sorteia um prêmio entre quem reagir.', 'Picks a winner among people who react.'],
       commands: ['giveaway'],
@@ -176,6 +215,7 @@ const OrbbisCore = (() => {
   const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
   // Emoji comum ou do servidor, no formato <:nome:id>. O Discord recusa o painel inteiro se um botão tiver outra coisa
   const isEmoji = v => /^<a?:\w{2,32}:\d{15,25}>$/.test(v) || (/[\p{Extended_Pictographic}\p{RI}\u20e3]/u.test(v) && !/[\p{L}\s]/u.test(v));
+  const digits = v => String(v ?? '').replace(/\D/g, '').slice(0, 9).replace(/^0+(?=\d)/, '');
   const cleanCommandName = v => str(v, 100).trim().toLowerCase().replace(/^[/!?.+-]+/, '').replace(/\s+/g, '-').slice(0, 32);
 
   function newProject(lang) {
@@ -189,13 +229,18 @@ const OrbbisCore = (() => {
 
   function cleanField(field, value, fallback) {
     if (value === undefined || value === null) return fallback;
+    const cell = (kind, key, v) => {
+      if (kind === 'number') return digits(v);
+      if (kind) return Object.hasOwn(kind, v) ? v : Object.keys(kind)[0];
+      return str(v, key === 'emoji' ? 60 : 100);
+    };
     switch (field.type) {
       case 'toggle': return Boolean(value);
       case 'number': { const n = Math.round(Number(value)); return Number.isFinite(n) ? Math.min(Math.max(n, 0), field.max) : fallback; }
       case 'color': return isColor(value) ? value : fallback;
       case 'image': return isUrl(value) ? value : '';
       case 'select': return Object.hasOwn(field.options, value) ? value : fallback;
-      case 'rows': return Array.isArray(value) ? value.slice(0, 25).map(c => Object.fromEntries(field.cols.map(([key]) => [key, str(c?.[key], key === 'emoji' ? 60 : 100)]))) : fallback;
+      case 'rows': return Array.isArray(value) ? value.slice(0, 25).map(c => Object.fromEntries(field.cols.map(([key, , kind]) => [key, cell(kind, key, c?.[key])]))) : fallback;
       default: return str(value);
     }
   }
@@ -226,6 +271,8 @@ const OrbbisCore = (() => {
     for (const [id, system] of Object.entries(SYSTEMS)) {
       if (raw.systems && id in raw.systems) project.systems[id] = Boolean(raw.systems[id]);
       const saved = { ...(raw.systemsConfig?.[id] || {}) };
+      // Antes havia só um limite, que expulsava
+      if (id === 'moderation' && saved.mod_warn_threshold !== undefined && !saved.mod_steps) saved.mod_steps = Number(saved.mod_warn_threshold) > 0 ? [{ count: saved.mod_warn_threshold, action: 'kick' }] : [];
       if (!saved[`${id}_image`] && saved[`${id}_image_upload`]) saved[`${id}_image`] = saved[`${id}_image_upload`];
       for (const f of system.fields) project.systemsConfig[id][f.id] = cleanField(f, saved[f.id], project.systemsConfig[id][f.id]);
     }
@@ -236,7 +283,7 @@ const OrbbisCore = (() => {
   const TEMPLATES = {
     games: {
       name: ['Servidor de jogos', 'Gaming server'], desc: ['Recebe a galera, faz sorteio e decide o jogo da noite.', 'Welcomes players, runs giveaways and picks tonight’s game.'], color: '#a321c9',
-      systems: ['welcome', 'autorole', 'roles', 'giveaway', 'polls', 'info'], status: ['Playing', ['com a galera', 'with the squad']],
+      systems: ['welcome', 'autorole', 'roles', 'levels', 'economy', 'giveaway', 'polls', 'info'], status: ['Playing', ['com a galera', 'with the squad']],
       config: { welcome: { welcome_embed_title: ['Novo player no servidor', 'New player joined'], welcome_msg: ['{user} entrou no **{server}**! Já somos {membercount}.\nUse /regras antes de jogar.', '{user} joined **{server}**! We are {membercount} now.\nUse /rules before playing.'] } },
       commands: [
         [['regras', 'rules'], ['Regras do servidor', 'Server rules'], ['1. Respeite todo mundo\n2. Sem trapaça\n3. Sem spam', '1. Respect everyone\n2. No cheating\n3. No spam']],
@@ -272,7 +319,7 @@ const OrbbisCore = (() => {
     },
     creator: {
       name: ['Comunidade de criador', 'Creator community'], desc: ['Protege o chat de convites e spam e divulga as suas redes.', 'Keeps invites and spam out and shares your channels.'], color: '#cf2f83',
-      systems: ['welcome', 'automod', 'giveaway', 'info'], status: ['Watching', ['a próxima live', 'the next stream']],
+      systems: ['welcome', 'automod', 'levels', 'giveaway', 'info'], status: ['Watching', ['a próxima live', 'the next stream']],
       config: { welcome: { welcome_embed_title: ['Mais um inscrito', 'New subscriber'], welcome_msg: ['Que bom ter você aqui, {user}! Use /redes para não perder nada.', 'Great to have you, {user}! Use /links so you never miss a thing.'] } },
       commands: [
         [['redes', 'links'], ['Onde me achar', 'Find me here'], ['**YouTube:** cole o link aqui\n**Twitch:** cole o link aqui\n**Instagram:** cole o link aqui', '**YouTube:** paste the link here\n**Twitch:** paste the link here\n**Instagram:** paste the link here']],
@@ -364,6 +411,21 @@ const OrbbisCore = (() => {
       if (emoji && !isEmoji(emoji)) problems.push({ step: 3, text: say(`Verificação: "${emoji}" não é um emoji.`, `Verification: "${emoji}" is not an emoji.`) });
       if (project.systems.autorole && cfg.verify.verify_role.trim() && same(cfg.autorole.autorole_role, cfg.verify.verify_role)) problems.push({ step: 3, text: say('O cargo automático dá o mesmo cargo da verificação, então ninguém precisaria se verificar. Troque um dos dois.', 'Auto role gives the same role as verification, so nobody would need to verify. Change one of them.') });
     }
+    if (project.systems.automod && cfg.automod.automod_action === 'strike' && !project.systems.moderation) problems.push({ step: 3, text: say('Auto-moderação: para dar avisos que contam, ligue também a Moderação.', 'Auto-moderation: to give warnings that count, turn on Moderation too.') });
+    if (project.systems.moderation && cfg.moderation.mod_steps.some(x => !Number(x.count))) problems.push({ step: 3, text: say('Moderação: diga com quantos avisos cada punição acontece.', 'Moderation: set how many warnings trigger each punishment.') });
+    if (project.systems.levels) {
+      if (cfg.levels.levels_where === 'channel') need('levels', 'levels_channel', 'Níveis: diga em qual canal avisar.', 'Levels: choose the announcement channel.');
+      for (const x of cfg.levels.levels_rewards) {
+        if (x.role.trim() && !Number(x.level)) problems.push({ step: 3, text: say(`Níveis: diga em qual nível o cargo "${x.role}" é dado.`, `Levels: set the level for the "${x.role}" role.`) });
+        if (!x.role.trim() && Number(x.level)) problems.push({ step: 3, text: say(`Níveis: diga qual cargo o nível ${x.level} dá.`, `Levels: choose the role for level ${x.level}.`) });
+      }
+    }
+    need('economy', 'economy_name', 'Economia: dê um nome à moeda.', 'Economy: name the currency.');
+    if (project.systems.economy) for (const x of cfg.economy.economy_shop) {
+      if (x.role.trim() && !Number(x.price)) problems.push({ step: 3, text: say(`Economia: diga o preço do cargo "${x.role}".`, `Economy: set the price of the "${x.role}" role.`) });
+      if (!x.role.trim() && Number(x.price)) problems.push({ step: 3, text: say('Economia: diga qual cargo a loja vende em cada linha.', 'Economy: choose the role sold in each shop row.') });
+      if (x.role.trim() && x.emoji.trim() && !isEmoji(x.emoji.trim())) problems.push({ step: 3, text: say(`Economia: "${x.emoji}" não é um emoji.`, `Economy: "${x.emoji}" is not an emoji.`) });
+    }
     if (project.systems.tickets && !cfg.tickets.tickets_categories.some(c => c.name.trim())) problems.push({ step: 3, text: say('Tickets: crie pelo menos uma categoria.', 'Tickets: add at least one category.') });
     return problems;
   }
@@ -381,8 +443,9 @@ const OrbbisCore = (() => {
     const add = (...keys) => keys.forEach(k => needed.add(k));
     if (on.polls || on.giveaway) add('react');
     if (on.moderation) add('messages', 'kick', 'ban', 'timeout');
-    if (on.automod) { add('messages'); const a = project.systemsConfig.automod.automod_action; if (a !== 'warn') add(a); }
-    if (on.autorole || on.roles || on.verify) add('roles');
+    if (on.automod) { add('messages'); const a = project.systemsConfig.automod.automod_action; if (Object.hasOwn(PERMISSIONS, a)) add(a); }
+    const listsRoles = (id, field) => on[id] && project.systemsConfig[id][field].some(x => x.role.trim());
+    if (on.autorole || on.roles || on.verify || listsRoles('levels', 'levels_rewards') || listsRoles('economy', 'economy_shop')) add('roles');
     if (on.tickets) add('channels');
     const keys = Object.keys(PERMISSIONS).filter(k => needed.has(k));
     return { keys, value: keys.reduce((sum, k) => sum | (1n << PERMISSIONS[k][0]), 0n).toString() };
@@ -400,7 +463,7 @@ const OrbbisCore = (() => {
   }
 
   // Sistemas que guardam algo no data.json do bot
-  const keepsData = project => Boolean(project.systems.moderation || project.systems.giveaway || project.systems.polls);
+  const keepsData = project => ['moderation', 'levels', 'economy', 'giveaway', 'polls'].some(id => project.systems[id]);
 
   const slug = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'bot-discord';
 
@@ -409,6 +472,9 @@ const OrbbisCore = (() => {
     for (const id of activeSystems(project)) systems[id] = clone(project.systemsConfig[id]);
     if (systems.tickets) systems.tickets.tickets_categories = systems.tickets.tickets_categories.filter(c => c.name.trim());
     if (systems.roles) systems.roles.roles_list = systems.roles.roles_list.map(x => ({ emoji: x.emoji.trim(), name: x.name.trim(), role: x.role.trim() })).filter(x => x.role);
+    if (systems.moderation) systems.moderation.mod_steps = systems.moderation.mod_steps.map(x => ({ count: Number(x.count), action: x.action })).filter(x => x.count).sort((a, b) => a.count - b.count);
+    if (systems.levels) systems.levels.levels_rewards = systems.levels.levels_rewards.map(x => ({ level: Number(x.level), role: x.role.trim() })).filter(x => x.level && x.role).sort((a, b) => a.level - b.level);
+    if (systems.economy) Object.assign(systems.economy, { economy_name: systems.economy.economy_name.trim(), economy_emoji: systems.economy.economy_emoji.trim(), economy_shop: systems.economy.economy_shop.map(x => ({ emoji: x.emoji.trim(), role: x.role.trim(), price: Number(x.price) })).filter(x => x.role && x.price) });
     if (systems.verify) systems.verify.verify_btn_emoji = systems.verify.verify_btn_emoji.trim();
     return { name: project.bot.name || 'Bot', lang: lang === 'pt' ? 'pt' : 'en', accent: '#7c3aed', statusType: project.bot.statusType, statusText: project.bot.statusText.trim(), commands: clone(project.commands), systems };
   }
@@ -427,7 +493,7 @@ const OrbbisCore = (() => {
       ...(switches.length ? [say('No Discord Developer Portal, em Bot, ligue antes:', 'In the Discord Developer Portal, under Bot, turn on first:'), '', ...switches.map(s => `- ${s}`), ''] : []),
       `## ${say('Token', 'Token')}`, '',
       say('O token fica só no arquivo `.env`. Não envie esse arquivo a ninguém nem ao GitHub. O `.gitignore` já impede isso.', 'The token lives only in the `.env` file. Do not send it to anyone or push it to GitHub. The `.gitignore` already prevents that.'), '',
-      ...(keepsData(project) ? [`## ${say('Dados do bot', 'Bot data')}`, '', say('Avisos, sorteios e enquetes em andamento ficam no arquivo `data.json`, criado pelo bot. Ao trocar o bot por uma versão nova, extraia por cima da mesma pasta ou leve esse arquivo junto.', 'Warnings and running giveaways and polls are kept in `data.json`, created by the bot. When you replace the bot with a new version, extract it over the same folder or bring that file along.'), ''] : []),
+      ...(keepsData(project) ? [`## ${say('Dados do bot', 'Bot data')}`, '', say('Avisos, níveis, moedas, sorteios e enquetes em andamento ficam no arquivo `data.json`, criado pelo bot. Ao trocar o bot por uma versão nova, extraia por cima da mesma pasta ou leve esse arquivo junto.', 'Warnings, levels, coins and running giveaways and polls are kept in `data.json`, created by the bot. When you replace the bot with a new version, extract it over the same folder or bring that file along.'), ''] : []),
       ...(list.length ? [`## ${say('Comandos', 'Commands')}`, '', ...list, ''] : []),
     ].join('\n');
   }
@@ -465,13 +531,13 @@ const OrbbisCore = (() => {
       );
     } else if (host === 'discloud') {
       files.push(['discloud.config', `NAME=${oneLine(project.bot.name) || 'Bot'}\nTYPE=bot\nMAIN=index.js\nRAM=100\nVERSION=recommended\nAUTORESTART=true\n`]);
-      guide('Discloud', [say('Entre em https://discloud.com e envie este ZIP sem extrair.', 'Open https://discloud.com and upload this ZIP without extracting it.'), ...keep('Para atualizar o bot, use a opção de commit. Ela mantém os arquivos que não estão no ZIP, como o `data.json`, onde ficam avisos, sorteios e enquetes.', 'To update the bot, use the commit option. It keeps files that are not in the ZIP, such as `data.json`, which stores warnings, giveaways and polls.')]);
+      guide('Discloud', [say('Entre em https://discloud.com e envie este ZIP sem extrair.', 'Open https://discloud.com and upload this ZIP without extracting it.'), ...keep('Para atualizar o bot, use a opção de commit. Ela mantém os arquivos que não estão no ZIP, como o `data.json`, onde ficam avisos, níveis, moedas e sorteios.', 'To update the bot, use the commit option. It keeps files that are not in the ZIP, such as `data.json`, which stores warnings, levels, coins and giveaways.')]);
     } else if (host === 'railway') {
       files.push(['railway.json', JSON.stringify({ deploy: { startCommand: 'node index.js', restartPolicyType: 'ON_FAILURE' } }, null, 2)]);
-      guide('Railway', [push, say('Crie um projeto em https://railway.app a partir desse repositório.', 'Create a project at https://railway.app from that repository.'), secret, ...keep('Adicione um Volume ao serviço, em `/data`. O bot passa a guardar ali avisos, sorteios e enquetes. Sem ele, esses dados podem se perder quando você atualizar o bot.', 'Add a Volume to the service, at `/data`. The bot will keep warnings, giveaways and polls there. Without it, that data can be lost when you update the bot.')]);
+      guide('Railway', [push, say('Crie um projeto em https://railway.app a partir desse repositório.', 'Create a project at https://railway.app from that repository.'), secret, ...keep('Adicione um Volume ao serviço, em `/data`. O bot passa a guardar ali avisos, níveis, moedas e sorteios. Sem ele, esses dados podem se perder quando você atualizar o bot.', 'Add a Volume to the service, at `/data`. The bot will keep warnings, levels, coins and giveaways there. Without it, that data can be lost when you update the bot.')]);
     } else if (host === 'render') {
       files.push(['render.yaml', `services:\n  - type: worker\n    name: ${id}\n    runtime: node\n    buildCommand: npm install\n    startCommand: node index.js\n    envVars:\n      - key: TOKEN\n        sync: false\n`]);
-      guide('Render', [push, say('Crie um Background Worker em https://render.com com esse repositório.', 'Create a Background Worker at https://render.com with that repository.'), secret, ...keep('O Render apaga os arquivos a cada reinício. Para não perder avisos, sorteios e enquetes, adicione um Disk em `/var/data` (é pago) e crie a variável `DATA_DIR` com o valor `/var/data`.', 'Render erases files on every restart. To keep warnings, giveaways and polls, add a Disk at `/var/data` (paid) and create the `DATA_DIR` variable with the value `/var/data`.')]);
+      guide('Render', [push, say('Crie um Background Worker em https://render.com com esse repositório.', 'Create a Background Worker at https://render.com with that repository.'), secret, ...keep('O Render apaga os arquivos a cada reinício. Para não perder avisos, níveis, moedas e sorteios, adicione um Disk em `/var/data` (é pago) e crie a variável `DATA_DIR` com o valor `/var/data`.', 'Render erases files on every restart. To keep warnings, levels, coins and giveaways, add a Disk at `/var/data` (paid) and create the `DATA_DIR` variable with the value `/var/data`.')]);
     } else {
       guide('DigitalOcean', [say('Crie um Droplet com Ubuntu e instale o Node.js 20.', 'Create an Ubuntu Droplet and install Node.js 20.'), say('Copie esta pasta para o servidor, com o arquivo `.env`.', 'Copy this folder to the server, including `.env`.'), say('Dentro da pasta, rode `npm install` e depois `node index.js`.', 'Inside the folder, run `npm install` and then `node index.js`.')]);
     }

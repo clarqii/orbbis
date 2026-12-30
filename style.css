@@ -189,12 +189,12 @@ html.can-spin:active { cursor: grabbing; }
 .emb small { color: #b5bac1; font-size: 13px; }
 .emb blockquote, .txt blockquote { margin: 0; padding-left: 10px; border-left: 4px solid #4e5058; }
 .dbtn { display: inline-block; background: #5865f2; color: #fff; border: 0; border-radius: 6px; padding: 7px 15px; margin-top: 8px; font-weight: 500; }
-.dbtn[data-press^="role:"] { background: #4e5058; margin-right: 6px; }
-.dbtn[data-press=verify] { background: #248046; }
+.dbtn[data-press^="role:"], .dbtn[data-press^="buy:"] { background: #4e5058; margin-right: 6px; }
+.dbtn[data-press=verify], .dbtn[data-press^="buyok:"] { background: #248046; }
 .react { display: inline-block; color: inherit; background: #373a53; border: 1px solid #5865f2; border-radius: 8px; padding: 1px 8px; margin: 7px 5px 0 0; font-size: 14.5px; }
 button.dbtn:hover { background: #4752d8; }
-button.dbtn[data-press^="role:"]:hover { background: #6d6f78; }
-button.dbtn[data-press=verify]:hover { background: #1a6334; }
+button.dbtn[data-press^="role:"]:hover, button.dbtn[data-press^="buy:"]:hover { background: #6d6f78; }
+button.dbtn[data-press=verify]:hover, button.dbtn[data-press^="buyok:"]:hover { background: #1a6334; }
 button.react:hover { background: #454a75; }
 button.react.mine { background: #5865f2; color: #fff; }
 
@@ -366,6 +366,7 @@ details p { padding: 0 36px 24px 0; color: var(--muted); }
 .switch input:checked { background: var(--brand); }
 .switch input:checked::before { transform: translateX(21px); background: var(--on-brand); }
 .cat { display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 42px; gap: 8px; margin-bottom: 8px; }
+.cat.two { grid-template-columns: 110px minmax(0, 1fr) 42px; }
 .x { min-width: 40px; min-height: 40px; border: 0; background: transparent; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
 .x:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 .thumb-prev { max-height: 120px; border-radius: 10px; margin-top: 10px; display: block; }
@@ -500,13 +501,15 @@ html:not(.no-stage) .lost > .ic { display: none; }
   .pills { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pills button { width: auto; }
   .cat { grid-template-columns: 60px minmax(0, 1fr) 44px; padding-bottom: 10px; }
+  .cat.two { grid-template-columns: minmax(0, 1fr) 44px; }
+  .cat.two > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
   .cat input:nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
 
 /* Ícones vivos: cada sistema se mexe do seu jeito quando a pessoa passa por ele ou o liga */
 .k-welcome { --go: wave; } .k-goodbye { --go: door; } .k-automod { --go: guard; } .k-moderation { --go: hit; } .k-logs { --go: unroll; } .k-autorole { --go: flip; }
-.k-roles { --go: tilt; } .k-verify { --go: guard; } .k-tickets { --go: tilt; } .k-giveaway, .t-games { --go: shake; } .k-polls { --go: grow; } .k-info, .k-command { --go: bob; } .t-store { --go: grow; } .t-study { --go: toss; } .t-creator { --go: guard; }
+.k-roles { --go: tilt; } .k-verify { --go: guard; } .k-tickets { --go: tilt; } .k-levels { --go: toss; } .k-economy { --go: shake; } .k-giveaway, .t-games { --go: shake; } .k-polls { --go: grow; } .k-info, .k-command { --go: bob; } .t-store { --go: grow; } .t-study { --go: toss; } .t-creator { --go: guard; }
 @media (prefers-reduced-motion: no-preference) {
   .k:hover > .ic, .sys.just > .sys-head > .ic, .models > button:hover > .ic { animation: var(--go, bob) .75s ease-in-out; }
   .btn:hover > .ic:first-child, .steps button:hover .ic, .hosts-row a:hover .ic { animation: bob .5s ease-in-out; }

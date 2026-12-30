@@ -74,8 +74,26 @@
 </ul>
 <h2 id="sistemas">Sistemas</h2>
 <p>Canais e cargos aceitam o nome ou o ID. O nome precisa ser igual ao do servidor, e o canal precisa existir. Se o bot não encontrar, ele avisa na janela onde está rodando.</p>
-<p>Avisos de moderação, sorteios e enquetes em andamento ficam no arquivo <code>data.json</code>, ao lado do bot. Se ele reiniciar, continua de onde parou, e o que venceu com ele desligado termina assim que ele volta.</p>
+<p>Avisos de moderação, níveis, moedas, sorteios e enquetes em andamento ficam no arquivo <code>data.json</code>, ao lado do bot. Se ele reiniciar, continua de onde parou, e o que venceu com ele desligado termina assim que ele volta.</p>
 <p>Só quem pode gerenciar o servidor cria sorteios. Nas opções, você pode escolher um cargo que também consegue.</p>
+<h3>Punição automática</h3>
+<p>Em Moderação, diga o que acontece com cada quantidade de avisos. Por exemplo: 3 avisos silenciam por 1 hora e 5 expulsam. Quem é expulso ou banido recomeça do zero, e quem passa do último número recebe a última punição de novo.</p>
+<p>Os avisos vencem depois do prazo que você escolher. Para a auto-moderação também somar avisos, escolha essa opção em Auto-moderação e deixe a Moderação ligada.</p>
+<h3>Níveis</h3>
+<p>Cada mensagem dá XP, com um intervalo para ninguém subir fazendo spam. O bot não lê o que foi escrito, só conta que a pessoa participou.</p>
+<ul>
+<li><code>/rank</code> mostra o nível e <code>/leaderboard</code>, o ranking.</li>
+<li><code>/setlevel</code> muda o nível de alguém. Só para quem pode gerenciar o servidor.</li>
+<li>Para dar um cargo ao subir, crie o cargo no servidor, escreva o nome igual e deixe o cargo do bot acima dele.</li>
+</ul>
+<h3>Economia</h3>
+<p>As moedas são de brincadeira e só valem no seu servidor.</p>
+<ul>
+<li><code>/daily</code> e <code>/work</code> dão moedas. <code>/balance</code> mostra o saldo e <code>/richest</code>, o ranking.</li>
+<li><code>/pay</code> envia moedas e <code>/bet</code> aposta: dobra ou perde. Dá para desligar as apostas.</li>
+<li><code>/shop</code> abre a loja de cargos. O bot pede confirmação antes de cobrar e devolve as moedas se não conseguir entregar o cargo.</li>
+<li><code>/coins</code> dá ou tira moedas. Só para quem pode gerenciar o servidor.</li>
+</ul>
 <h3>Palavras proibidas</h3>
 <p>A auto-moderação compara a palavra inteira, então proibir uma palavra curta não apaga outra que só contém ela. Para pegar variações, use <code>*</code>: <code>chat*</code> bloqueia chato e chatice.</p>
 <h3>Cargos por botão</h3>
@@ -153,8 +171,26 @@ node index.js</code></pre>
 </ul>
 <h2>Systems</h2>
 <p>Channels and roles accept a name or an ID. The name must match the server, and the channel must exist. If the bot cannot find it, it says so in the window where it is running.</p>
-<p>Moderation warnings and running giveaways and polls are kept in the <code>data.json</code> file, next to the bot. If it restarts, it picks up where it stopped, and anything that expired while it was off ends as soon as it is back.</p>
+<p>Moderation warnings, levels, coins and running giveaways and polls are kept in the <code>data.json</code> file, next to the bot. If it restarts, it picks up where it stopped, and anything that expired while it was off ends as soon as it is back.</p>
 <p>Only people who can manage the server can start giveaways. In the options you can pick a role that can do it too.</p>
+<h3>Automatic punishment</h3>
+<p>In Moderation, set what happens at each number of warnings. For example: 3 warnings mute for 1 hour and 5 kick. Anyone kicked or banned starts over, and anyone past the last number gets the last punishment again.</p>
+<p>Warnings expire after the time you choose. To make auto-moderation add warnings too, pick that option in Auto-moderation and keep Moderation on.</p>
+<h3>Levels</h3>
+<p>Each message gives XP, with a pause in between so nobody levels up with spam. The bot does not read what was written, it only counts that the person took part.</p>
+<ul>
+<li><code>/rank</code> shows the level and <code>/leaderboard</code> the ranking.</li>
+<li><code>/setlevel</code> changes someone's level. Only for people who can manage the server.</li>
+<li>To give a role on level up, create the role in the server, write the same name and keep the bot role above it.</li>
+</ul>
+<h3>Economy</h3>
+<p>Coins are just for fun and only work in your server.</p>
+<ul>
+<li><code>/daily</code> and <code>/work</code> give coins. <code>/balance</code> shows the balance and <code>/richest</code> the ranking.</li>
+<li><code>/pay</code> sends coins and <code>/bet</code> is double or nothing. You can turn bets off.</li>
+<li><code>/shop</code> opens the role shop. The bot asks before charging and returns the coins if it cannot hand out the role.</li>
+<li><code>/coins</code> gives or takes coins. Only for people who can manage the server.</li>
+</ul>
 <h3>Banned words</h3>
 <p>Auto-moderation compares whole words, so banning a short word does not remove a longer one that contains it. To catch variations, use <code>*</code>: <code>spam*</code> blocks spammer and spamming.</p>
 <h3>Button roles</h3>
