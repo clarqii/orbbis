@@ -296,7 +296,8 @@ details p { padding: 0 36px 24px 0; color: var(--muted); }
 .foot button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: inherit; padding: 6px 0; }
 
 /* Editor */
-.save-state { color: var(--muted); font-size: 15px; margin-left: auto; }
+.ed-top .btn, .ed-top .logo { flex-shrink: 0; }
+.save-state { color: var(--muted); font-size: 15px; margin-left: auto; white-space: nowrap; }
 .ed { display: grid; grid-template-columns: 230px minmax(0, 1fr) 410px; align-items: start; }
 .track { position: sticky; top: 69px; height: calc(100vh - 69px); display: flex; flex-direction: column; }
 .track .slot { flex: 1; min-height: 0; max-height: 270px; margin: 6px 14px; }
@@ -443,17 +444,22 @@ html:not(.no-stage) .lost > .ic { display: none; }
 
 @media (max-width: 1240px) {
   .ed { grid-template-columns: 200px minmax(0, 1fr); }
+  /* A prévia desce para baixo das opções, e o menu ocupa as duas linhas para não passar por cima dela */
+  .track { grid-row: 1 / span 2; }
   .work { border-right: 0; }
-  .side { grid-column: 1 / -1; position: static; max-height: none; border-top: 1px solid var(--line); }
+  .side { grid-column: 2; position: static; max-height: none; padding: 32px 40px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
   .side > * { max-width: 620px; }
 }
 @media (max-width: 1040px) {
   .dc { grid-template-columns: minmax(0, 1fr); min-height: 400px; }
   .dc .rail, .dc .chans { display: none; }
+  .ed-top .btn .hide-s { display: none; } /* "Abrir projeto" vira "Abrir" */
   .faq { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .models { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scroller, .scroller.flip { gap: 0 36px; }
 }
+@media (max-width: 860px) { .ed-top .save-state { display: none; } .ed-top .logo { margin-right: auto; } }
+@media (max-width: 640px) { .ed-top .logo .hide-s { display: none; } }
 @media (max-width: 760px) {
   .try, .doc, .give { grid-template-columns: minmax(0, 1fr); }
   .scroller, .scroller.flip { grid-template-columns: minmax(0, 1fr); }
@@ -470,7 +476,9 @@ html:not(.no-stage) .lost > .ic { display: none; }
   .part { padding-top: 100px; }
   .doc aside { display: none; }
   .ed { grid-template-columns: minmax(0, 1fr); }
-  .track { position: static; height: auto; }
+  .track { position: static; height: auto; grid-row: auto; }
+  .side { grid-column: 1; padding-inline: 20px; border-left: 0; }
+  .ed-top .in { gap: 8px; }
   .track .slot { display: none; }
   .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 10px 8px; gap: 2px; border-bottom: 1px solid var(--line); }
   .steps button { flex-direction: column; justify-content: center; gap: 3px; padding: 7px 0; font-size: 12.5px; text-align: center; }
@@ -510,6 +518,7 @@ html:not(.no-stage) .lost > .ic { display: none; }
   .cat.link > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
   .cat input:nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
 }
+@media (max-width: 380px) { .ed-top .btn .ic, .bar .ic { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
 
 /* Ícones vivos: cada sistema se mexe do seu jeito quando a pessoa passa por ele ou o liga */
