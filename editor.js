@@ -193,6 +193,7 @@
     el('commands').innerHTML = `${list ? `<ul class="cmds">${list}</ul>` : `<div class="empty k k-command">${icon('command')}<b>${t('Nenhum comando ainda', 'No commands yet')}</b>${t('Um bom começo é /regras, com as regras do servidor.', 'A good first one is /rules, with your server rules.')}</div>`}<button class="btn" type="button" data-act="new-cmd">${icon('plus')}${t('Criar comando', 'Create command')}</button>
       <h2>${t('Ou comece de um exemplo', 'Or start from an example')}</h2><div class="examples">${Object.entries(C.EXAMPLES).map(([id, x]) => `<button type="button" data-act="example-cmd" data-id="${id}"><b>${label(x.label)}</b><code>/${label(x.name)}</code></button>`).join('')}</div>`;
   }
+  const unknownHtml = c => { const list = C.unknownWords(c); return list.length ? t(`${list.map(x => `<code>${esc(x)}</code>`).join(', ')} vai aparecer escrito assim mesmo: não é um atalho nem um campo deste comando.`, `${list.map(x => `<code>${esc(x)}</code>`).join(', ')} will show exactly like that: it is not a shortcut or a field of this command.`) : ''; };
   // Partes que o comando pode ter ou não. Ficam fechadas para o comando simples continuar simples
   const openParts = new Set();
   const PART = {
@@ -236,7 +237,7 @@
       <h2 style="margin-top:0">${draft.index < 0 ? t('Comando novo', 'New command') : t('Editar comando', 'Edit command')}</h2>
       <div class="field"><label for="c-name">${t('Nome', 'Name')}</label><div class="row"><select class="input" id="c-prefix" data-c="prefix" style="width:auto" aria-label="${t('Prefixo', 'Prefix')}">${C.PREFIXES.map(p => `<option ${p === c.prefix ? 'selected' : ''}>${p}</option>`).join('')}</select><div class="grow"><input id="c-name" data-c="name" value="${esc(c.name)}" maxlength="32" placeholder="${t('regras', 'rules')}" autocapitalize="none" autocomplete="off"></div></div></div>
       ${c.prefix === '/' ? `<div class="field"><label for="c-desc">${t('Descrição no menu do Discord (opcional)', 'Description in the Discord menu (optional)')}</label><input id="c-desc" data-c="description" value="${esc(c.description)}" maxlength="100"></div>` : ''}
-      <div class="field"><label for="c-content">${t('Resposta', 'Reply')}</label>${tools('c-content', true)}<textarea id="c-content" data-c="content" maxlength="2000">${esc(c.content)}</textarea></div>
+      <div class="field"><label for="c-content">${t('Resposta', 'Reply')}</label>${tools('c-content', true)}<textarea id="c-content" data-c="content" maxlength="2000">${esc(c.content)}</textarea><p class="hint warn" id="c-unknown" role="status">${unknownHtml(c)}</p></div>
       <div class="field"><label for="c-image">${t('Imagem ou GIF (opcional)', 'Image or GIF (optional)')}</label>${imageField('c-image', c.image_url)}</div>
       <div class="field"><label for="c-title">${t('Título do cartão (opcional)', 'Embed title (optional)')}</label><input id="c-title" data-c="embed_title" value="${esc(c.embed_title)}" maxlength="256"><p class="hint">${t('Com título, imagem ou rodapé, a resposta vira um cartão colorido.', 'With a title, image or footer, the reply becomes a colored embed.')}</p></div>
       <div id="embed-options" ${c.embed_title || c.image_url || c.embed_footer ? '' : 'hidden'}>
@@ -275,6 +276,7 @@
     } else if (!key) return;
     else draft.data[key] = key === 'hidden' ? e.target.checked : key === 'cooldown' ? Math.min(Math.max(Math.round(Number(e.target.value)) || 0, 0), C.MAX.cooldown) : e.target.value;
     el('cmd-error').textContent = '';
+    el('c-unknown').innerHTML = unknownHtml(draft.data);
     el('embed-options').hidden = !(draft.data.embed_title || draft.data.image_url || draft.data.embed_footer);
     preview();
   });

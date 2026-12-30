@@ -33,6 +33,7 @@ if (seesMembers) intents.push(GatewayIntentBits.GuildMembers);
 
 const client = new Client({ intents, partials: [Partials.Message, Partials.Channel, Partials.Reaction] });
 const recentMessages = new Map();
+const caughtSpam = new Map(); // quando cada pessoa foi pega fazendo spam
 
 // ── Dados que sobrevivem a um reinício: avisos, níveis, moedas, sorteios e enquetes em andamento ──
 // Ficam em data.json. Em hospedagens que apagam os arquivos, aponte DATA_DIR para um disco ou volume
@@ -207,11 +208,12 @@ function fillCommand(text, member, command, values, plain) {
   const person = u => (plain ? u.globalName || u.username : `<@${u.id}>`);
   const words = { user: person(member.user), username: member.user.username, server: member.guild.name, membercount: String(member.guild.memberCount) };
   for (const o of command.options) { const v = values[o.name]; words[o.name] = v === undefined || v === null ? '' : o.kind === 'user' ? person(v) : String(v); }
-  return String(text || '').replace(/\{([\p{L}\p{N}_-]{1,32})\}/gu, (all, key) => (Object.hasOwn(words, key) ? words[key] : all));
+  return String(text || '').replace(/\{([\p{L}\p{N}_-]{1,32})\}/gu, (all, key) => (Object.hasOwn(words, key.toLowerCase()) ? words[key.toLowerCase()] : all));
 }
 function customReply(command, member, values = {}) {
   const all = [command.content, ...command.replies].filter(x => x.trim());
   const text = fillCommand(all[Math.floor(Math.random() * all.length)] || '', member, command, values);
+  const given = new Set(); // dois botões do mesmo cargo fariam o Discord recusar a mensagem
   const buttons = command.buttons.map(b => {
     const button = new ButtonBuilder();
     if (b.label) button.setLabel(cut(b.label, 80));
@@ -220,6 +222,8 @@ function customReply(command, member, values = {}) {
     const role = findRole(member.guild, b.value);
     const problem = roleProblem(member.guild, role);
     if (problem) { console.warn(`${command.prefix}${command.name}, ${b.value}: ${problem}`); return null; }
+    if (given.has(role.id)) return null;
+    given.add(role.id);
     return button.setStyle(ButtonStyle.Secondary).setCustomId(`role:${role.id}`);
   }).filter(Boolean);
   const reply = {
@@ -227,12 +231,13 @@ function customReply(command, member, values = {}) {
     // Com campos, o texto vem de quem usa: ele pode marcar pessoas, mas não cargos nem @everyone
     ...(command.options.length ? { allowedMentions: { parse: ['users'] } } : {}),
   };
-  if (!command.embed_title && !command.embed_footer && !command.image_url) return { content: cut(text, 2000) || '\u2026', ...reply };
+  if (!command.embed_title && !command.embed_footer && !command.image_url) return { content: cut(text, 2000).trim() || '\u2026', ...reply };
+  const title = fillCommand(command.embed_title, member, command, values, true).trim();
   return {
     ...reply,
     embeds: [embed({
-      title: fillCommand(command.embed_title, member, command, values, true),
-      desc: text,
+      title,
+      desc: text.trim() || (title || command.image_url ? '' : '\u2026'),
       color: command.embed_color,
       footer: fillCommand(command.embed_footer, member, command, values, true),
       image: command.img_pos === 'thumbnail' ? '' : command.image_url,
@@ -265,7 +270,7 @@ async function runSlash(command, i) {
 // Com prefixo, os campos vêm escritos na mensagem, na ordem: !abracar @pessoa
 async function runPrefix(command, msg) {
   const words = msg.content.trim().split(/\s+/).slice(1);
-  const values = {};
+  const values = Object.create(null);
   for (const [n, o] of command.options.entries()) {
     const word = words[0];
     if (word === undefined) continue;
@@ -579,7 +584,7 @@ const handlers = {
     const cfg = sys.tickets;
     const channel = findChannel(i.guild, cfg.tickets_channel) || i.channel;
     const button = new ButtonBuilder().setCustomId('open_ticket').setLabel(cut(cfg.tickets_btn_label, 80)).setStyle(ButtonStyle.Primary);
-    if (cfg.tickets_btn_emoji) button.setEmoji(cfg.tickets_btn_emoji);
+    if (cfg.tickets_btn_emoji) button.setEmoji(cfg.tickets_btn_emoji.trim());
     await channel.send({ embeds: [embed({ title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc, image: cfg.tickets_image })], components: [new ActionRowBuilder().addComponents(button)] });
     return i.reply(privately(t(`Painel publicado em ${channel}.`, `Panel posted in ${channel}.`)));
   },
@@ -1019,7 +1024,7 @@ const bannedWords = (sys.automod ? sys.automod.automod_words : '').normalize('NF
   return new RegExp(`${w.startsWith('*') ? '' : `(?<!${LETTER})`}${core}${w.endsWith('*') ? '' : `(?!${LETTER})`}`, 'iu');
 });
 
-// Devolve as mensagens para apagar, ou null
+// Devolve as mensagens para apagar, ou null. Lista vazia: resto de um spam já punido, some sem outro aviso
 function breaksRules(msg) {
   const cfg = sys.automod;
   if (cfg.automod_ignore_staff && msg.member.permissions.has(PermissionFlagsBits.ManageMessages)) return null;
@@ -1029,20 +1034,25 @@ function breaksRules(msg) {
   if (cfg.automod_anti_spam) {
     const key = `${msg.guild.id}:${msg.author.id}`;
     const now = Date.now();
+    if (now - caughtSpam.get(key) < 5000) return [];
     const sent = [...(recentMessages.get(key) || []).filter(x => now - x.time < 5000), { time: now, msg }];
     recentMessages.set(key, sent);
-    if (sent.length >= 5) { recentMessages.delete(key); return sent.map(x => x.msg); }
+    if (sent.length >= 5) { recentMessages.delete(key); caughtSpam.set(key, now); return sent.map(x => x.msg); }
   }
   return null;
 }
 if (sys.automod && sys.automod.automod_anti_spam) {
-  setInterval(() => { for (const [key, sent] of recentMessages) if (Date.now() - sent.at(-1).time > 5000) recentMessages.delete(key); }, MINUTE).unref();
+  setInterval(() => {
+    for (const [key, sent] of recentMessages) if (Date.now() - sent.at(-1).time > 5000) recentMessages.delete(key);
+    for (const [key, time] of caughtSpam) if (Date.now() - time > 5000) caughtSpam.delete(key);
+  }, MINUTE).unref();
 }
 
 client.on(Events.MessageCreate, async msg => {
   if (msg.author.bot || !msg.guild || !msg.member) return;
   try {
     const broken = sys.automod && breaksRules(msg);
+    if (broken && !broken.length) { await msg.delete().catch(() => {}); return; }
     if (broken) {
       const cfg = sys.automod;
       await Promise.all(broken.map(m => m.delete().catch(() => {})));

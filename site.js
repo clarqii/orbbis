@@ -104,9 +104,10 @@ const Site = (() => {
   function commandReply(c, values = {}, n = 0) {
     const all = [c.content, ...c.replies].filter(x => x.trim());
     const put = (text, plain) => String(text || '').replace(/\{([\p{L}\p{N}_-]{1,32})\}/gu, (all, key) => {
-      const o = c.options.find(x => x.name === key);
-      if (!o) return plain && key === 'user' ? '{username}' : all;
-      const v = values[key] ?? SAMPLES[o.kind]();
+      const low = key.toLowerCase();
+      const o = c.options.find(x => x.name === low);
+      if (!o) return plain && low === 'user' ? '{username}' : ['user', 'username', 'server', 'membercount'].includes(low) ? `{${low}}` : all;
+      const v = values[low] ?? SAMPLES[o.kind]();
       return o.kind === 'user' && !plain ? `{@${v}}` : v;
     });
     const text = put(all[n % all.length]);

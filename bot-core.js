@@ -232,9 +232,13 @@ const OrbbisCore = (() => {
 
   const isColor = v => /^#[0-9a-f]{6}$/i.test(v);
   const isUrl = v => /^https?:\/\/[^\s"'<>]+$/i.test(v);
+  // O Discord recusa a mensagem inteira se o link de um botão não for um endereço completo
+  const isLink = v => { try { return isUrl(v) && /[^.]\.[^.]/.test(new URL(v).hostname); } catch { return false; } };
   const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
   // Emoji comum ou do servidor, no formato <:nome:id>. O Discord recusa o painel inteiro se um botão tiver outra coisa
-  const isEmoji = v => /^<a?:\w{2,32}:\d{15,25}>$/.test(v) || (/[\p{Extended_Pictographic}\p{RI}\u20e3]/u.test(v) && !/[\p{L}\s]/u.test(v));
+  // Um só: 👨‍👩‍👧 é um emoji feito de vários pedaços, ✅✅ são dois
+  const letters = v => (typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(v)].length : 1);
+  const isEmoji = v => /^<a?:\w{2,32}:\d{15,25}>$/.test(v) || (letters(v) === 1 && /[\p{Extended_Pictographic}\p{RI}\u20e3]/u.test(v) && !/[\p{L}\s]/u.test(v));
   const digits = v => String(v ?? '').replace(/\D/g, '').slice(0, 9).replace(/^0+(?=\d)/, '');
   const cleanCommandName = v => str(v, 100).trim().toLowerCase().replace(/^[/!?.+-]+/, '').replace(/\s+/g, '-').slice(0, 32);
 
@@ -290,6 +294,12 @@ const OrbbisCore = (() => {
       embed_color: isColor(c.embed_color) ? c.embed_color : '#7c3aed',
       embed_footer: str(c.embed_footer, 2000),
     };
+  }
+  // Atalhos escritos na resposta que não existem, quase sempre um campo com o nome errado
+  function unknownWords(c) {
+    const known = [...OWN_WORDS, ...c.options.map(o => o.name)];
+    const found = [c.content, ...c.replies, c.embed_title, c.embed_footer].join(' ').match(/\{[\p{L}\p{N}_-]{1,32}\}/gu) || [];
+    return [...new Set(found)].filter(x => !known.includes(x.slice(1, -1).toLowerCase()));
   }
   // Exemplos para começar: cada um mostra uma das novidades
   const EXAMPLES = {
@@ -426,7 +436,7 @@ const OrbbisCore = (() => {
     const names = new Set();
     for (const o of command.options) {
       if (!o.name) return say(`Dê um nome a cada campo de ${label}.`, `Name every field of ${label}.`);
-      if (!/^[\p{L}\p{N}_-]+$/u.test(o.name)) return say(`"${o.name}": use só letras, números, - e _ no nome do campo.`, `"${o.name}": use only letters, numbers, - and _ in the field name.`);
+      if (!/^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(o.name)) return say(`"${o.name}": use só letras, números, - e _ no nome do campo, começando com letra ou número.`, `"${o.name}": use only letters, numbers, - and _ in the field name, starting with a letter or number.`);
       if (OWN_WORDS.includes(o.name)) return say(`O campo não pode se chamar "${o.name}", porque {${o.name}} já existe.`, `A field cannot be called "${o.name}", because {${o.name}} already exists.`);
       if (names.has(o.name)) return say(`${label} tem dois campos chamados "${o.name}".`, `${label} has two fields called "${o.name}".`);
       names.add(o.name);
@@ -435,8 +445,9 @@ const OrbbisCore = (() => {
       const name = b.label.trim() || b.emoji.trim();
       if (!name) return say(`Escreva o texto de cada botão de ${label}.`, `Write the text of every button of ${label}.`);
       if (b.emoji.trim() && !isEmoji(b.emoji.trim())) return say(`Botão "${name}": "${b.emoji}" não é um emoji.`, `Button "${name}": "${b.emoji}" is not an emoji.`);
-      if (b.kind === 'link' && !isUrl(b.value)) return say(`Botão "${name}": o link precisa começar com https://`, `Button "${name}": the link must start with https://`);
+      if (b.kind === 'link' && !isLink(b.value)) return say(`Botão "${name}": escreva o link completo, como https://site.com`, `Button "${name}": write the full link, like https://site.com`);
       if (b.kind === 'role' && !b.value) return say(`Botão "${name}": diga qual cargo ele dá.`, `Button "${name}": choose the role it gives.`);
+      if (b.kind === 'role' && command.buttons.some(x => x !== b && x.kind === 'role' && x.value.trim().toLowerCase() === b.value.trim().toLowerCase())) return say(`Dois botões de ${label} dão o cargo "${b.value}". Deixe só um.`, `Two buttons of ${label} give the "${b.value}" role. Keep only one.`);
     }
     return null;
   }
@@ -447,6 +458,8 @@ const OrbbisCore = (() => {
     const problems = [];
     if (!token) problems.push({ step: 1, text: say('Cole o token do bot.', 'Paste the bot token.') });
     project.commands.forEach((c, i) => { const text = commandProblem(project, c, i, lang); if (text) problems.push({ step: 2, text }); });
+    const slash = systemCommands(project).length + project.commands.filter(c => c.prefix === '/').length;
+    if (slash > 100) problems.push({ step: 2, text: say(`O Discord aceita até 100 comandos com /, e este bot tem ${slash}. Apague alguns, troque o prefixo deles ou desligue um sistema.`, `Discord accepts up to 100 / commands, and this bot has ${slash}. Delete some, change their prefix or turn off a system.`) });
     const cfg = project.systemsConfig;
     const need = (id, field, ptText, enText) => { if (project.systems[id] && !String(cfg[id][field]).trim()) problems.push({ step: 3, text: say(ptText, enText) }); };
     if (!cfg.welcome.welcome_dm) need('welcome', 'welcome_channel', 'Boas-vindas: diga em qual canal enviar.', 'Welcome: choose a channel.');
@@ -458,6 +471,19 @@ const OrbbisCore = (() => {
     need('giveaway', 'giveaway_emoji', 'Sorteios: escolha um emoji.', 'Giveaways: choose an emoji.');
     need('polls', 'polls_yes', 'Enquetes: escolha o emoji do sim.', 'Polls: choose the yes emoji.');
     need('polls', 'polls_no', 'Enquetes: escolha o emoji do não.', 'Polls: choose the no emoji.');
+    const emoji = (id, value, ptWhere, enWhere) => { const v = String(value).trim(); if (project.systems[id] && v && !isEmoji(v)) problems.push({ step: 3, text: `${pick(SYSTEMS[id].name, lang)}: ${say(`"${v}" não é um emoji. Use um só, ${ptWhere}.`, `"${v}" is not an emoji. Use a single one, ${enWhere}.`)}` }); };
+    emoji('tickets', cfg.tickets.tickets_btn_emoji, 'no botão', 'on the button');
+    for (const x of cfg.tickets.tickets_categories) if (x.name.trim()) emoji('tickets', x.emoji, `na categoria "${x.name.trim()}"`, `in the "${x.name.trim()}" category`);
+    emoji('giveaway', cfg.giveaway.giveaway_emoji, 'para participar', 'to enter');
+    emoji('polls', cfg.polls.polls_yes, 'para o sim', 'for yes');
+    emoji('polls', cfg.polls.polls_no, 'para o não', 'for no');
+    const wrong = (id, bad, ptText, enText) => { if (project.systems[id] && bad) problems.push({ step: 3, text: say(ptText, enText) }); };
+    wrong('polls', cfg.polls.polls_yes.trim() && cfg.polls.polls_yes.trim() === cfg.polls.polls_no.trim(), 'Enquetes: o sim e o não precisam de emojis diferentes.', 'Polls: yes and no need different emojis.');
+    wrong('tickets', !cfg.tickets.tickets_embed_title.trim() && !cfg.tickets.tickets_embed_desc.trim() && !cfg.tickets.tickets_image, 'Tickets: escreva o título ou o texto do painel.', 'Tickets: write the panel title or text.');
+    for (const [id, pt, en] of [['welcome', 'Boas-vindas', 'Welcome'], ['goodbye', 'Despedida', 'Goodbye']]) {
+      const get = key => cfg[id][`${id}_${key}`];
+      wrong(id, !get('msg').trim() && !(get('embed') && String(get('embed_title') || '').trim()) && !get('image') && !get('banner'), `${pt}: escreva a mensagem.`, `${en}: write the message.`);
+    }
     need('roles', 'roles_title', 'Cargos por botão: escreva o título do painel.', 'Button roles: write the panel title.');
     need('verify', 'verify_role', 'Verificação: diga qual cargo dar.', 'Verification: choose a role.');
     need('verify', 'verify_title', 'Verificação: escreva o título do painel.', 'Verification: write the panel title.');
@@ -541,7 +567,9 @@ const OrbbisCore = (() => {
   function botConfig(project, lang) {
     const systems = {};
     for (const id of activeSystems(project)) systems[id] = clone(project.systemsConfig[id]);
-    if (systems.tickets) systems.tickets.tickets_categories = systems.tickets.tickets_categories.filter(c => c.name.trim());
+    if (systems.tickets) systems.tickets.tickets_categories = systems.tickets.tickets_categories.filter(c => c.name.trim()).map(c => ({ ...c, emoji: c.emoji.trim() }));
+    if (systems.giveaway) systems.giveaway.giveaway_emoji = systems.giveaway.giveaway_emoji.trim();
+    if (systems.polls) Object.assign(systems.polls, { polls_yes: systems.polls.polls_yes.trim(), polls_no: systems.polls.polls_no.trim() });
     if (systems.roles) systems.roles.roles_list = systems.roles.roles_list.map(x => ({ emoji: x.emoji.trim(), name: x.name.trim(), role: x.role.trim() })).filter(x => x.role);
     if (systems.moderation) systems.moderation.mod_steps = systems.moderation.mod_steps.map(x => ({ count: Number(x.count), action: x.action })).filter(x => x.count).sort((a, b) => a.count - b.count);
     if (systems.levels) systems.levels.levels_banner_list = systems.levels.levels_banner_list.map(x => ({ name: x.name.trim(), image: x.image })).filter(x => x.name && isUrl(x.image));
@@ -647,6 +675,6 @@ const OrbbisCore = (() => {
     return out;
   }
 
-  return { cleanCommand, EXAMPLES, exampleCommand, OPTION_KINDS, BUTTON_KINDS, MAX, TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, usesBanner, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
+  return { cleanCommand, unknownWords, EXAMPLES, exampleCommand, OPTION_KINDS, BUTTON_KINDS, MAX, TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, usesBanner, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
 })();
 if (typeof module !== 'undefined') module.exports = OrbbisCore;
