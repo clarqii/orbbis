@@ -46,6 +46,12 @@ Escolha o que o bot faz, veja como fica no Discord e baixe pronto para ligar. É
 </tr>
 </table>
 
+## Banners com a foto de cada pessoa
+
+<img src=".github/readme/banners.png" width="100%" alt="Quatro banners desenhados pelo bot: boas-vindas, subida de nível, rank com barra de XP e despedida, cada um com foto e nome">
+
+O bot desenha um para quem entra, sai ou sobe de nível. Escolha um fundo e uma cor, ou use uma imagem sua. Cada pessoa pode mudar o próprio com `/banner`.
+
 ## Do zero ao bot ligado
 
 1. **Cole o token** do bot que você criou no [Discord Developer Portal](https://discord.com/developers/applications).
@@ -67,6 +73,7 @@ HTML, CSS e JavaScript puros, sem dependências e sem etapa de build.
 |---|---|
 | `bot-core.js` | Sistemas, validação, permissões e o ZIP |
 | `bot-runtime.js` | O código que roda dentro de cada bot, com [discord.js](https://discord.js.org) |
+| `banner.js` | O desenho do banner, usado na prévia e no bot |
 | `editor.js` | A tela do editor |
 | `chat.js` | O chat de teste |
 | `stage.js` | As partículas em 3D, em WebGL |
@@ -74,4 +81,4 @@ HTML, CSS e JavaScript puros, sem dependências e sem etapa de build.
 
 ## Créditos
 
-Ícones do [Phosphor Icons](https://phosphoricons.com) (MIT) e logotipos do [Simple Icons](https://simpleicons.org) (CC0). O Orbbis não é afiliado ao Discord.
+Ícones do [Phosphor Icons](https://phosphoricons.com) (MIT) e logotipos do [Simple Icons](https://simpleicons.org) (CC0). Os banners usam a fonte [Host Grotesk](https://github.com/Element-Type/HostGrotesk) (OFL) e o [resvg-js](https://github.com/thx/resvg-js) (MPL 2.0). O Orbbis não é afiliado ao Discord.

@@ -77,15 +77,26 @@ const Site = (() => {
       .replace(/\{user\}/g, `<span class="mention">@${s.user}</span>`).replace(/\{username\}/g, s.user)
       .replace(/\{server\}/g, s.server).replace(/\{membercount\}/g, s.count);
   }
-  function embedHtml({ title, desc, color, image, thumb, footer }) {
+  // O mesmo desenho que o bot faz (banner.js), com uma pessoa de exemplo
+  let artist, drawn = 0;
+  function bannerArt(id, cfg, extra = {}) {
+    if (!cfg[`${id}_banner`]) return '';
+    artist ??= orbbisBanner();
+    const s = sample();
+    const option = key => cfg[`${id}_banner_${key}`];
+    const write = text => String(text || '').replace(/\{user(name)?\}/g, s.user).replace(/\{server\}/g, s.server).replace(/\{membercount\}/g, s.count);
+    const look = { style: option('style'), color: option('color'), image: option('image'), ...extra.look };
+    return artist.svg({ id: `-${++drawn}`, style: look.style, color: look.color, background: OrbbisCore.isUrl(look.image) ? look.image : '', name: s.user, top: write(extra.top ?? option('top')), bottom: write(extra.bottom ?? option('bottom')), bar: extra.bar });
+  }
+  function embedHtml({ title, desc, color, image, thumb, footer, art }) {
     const url = u => (OrbbisCore.isUrl(u) ? esc(u) : '');
-    return `<div class="emb" style="--c:${/^#[0-9a-f]{6}$/i.test(color) ? color : '#7c3aed'}">${url(thumb) ? `<div><img class="thumb" src="${url(thumb)}" alt="">` : '<div>'}${title ? `<b class="t">${format(title)}</b>` : ''}${desc ? `<div class="txt">${format(desc)}</div>` : ''}</div>${url(image) ? `<img class="full" src="${url(image)}" alt="">` : ''}${footer ? `<small>${esc(footer)}</small>` : ''}</div>`;
+    return `<div class="emb" style="--c:${/^#[0-9a-f]{6}$/i.test(color) ? color : '#7c3aed'}">${url(thumb) ? `<div><img class="thumb" src="${url(thumb)}" alt="">` : '<div>'}${title ? `<b class="t">${format(title)}</b>` : ''}${desc ? `<div class="txt">${format(desc)}</div>` : ''}</div>${art ? `<div class="art">${art}</div>` : url(image) ? `<img class="full" src="${url(image)}" alt="">` : ''}${footer ? `<small>${esc(footer)}</small>` : ''}</div>`;
   }
   // bot: { name, avatar } | m: { person, text, gone, used, embed, buttons, reacts }
   function message(bot, m) {
     const s = sample();
     const avatar = m.person ? `<span class="av person">${s.user[0]}</span>` : `<span class="av">${bot.avatar ? `<img src="${esc(bot.avatar)}" alt="">` : icon('robot')}</span>`;
-    return `<div class="msg">${avatar}<div>${m.used ? `<div class="used">${s.user} ${t('usou', 'used')} <b>${esc(m.used)}</b></div>` : ''}<div class="who">${m.person ? s.user : `${esc(bot.name || t('Meu bot', 'My bot'))} <i>APP</i>`} <time>21:04</time></div>${m.text ? `<div class="txt${m.gone ? ' gone' : ''}">${format(m.text)}</div>` : ''}${m.embed ? embedHtml(m.embed) : ''}${(m.buttons || []).map(b => `<span class="dbtn" data-press="${esc(b.id)}">${esc(b.text)}</span>`).join('')}${(m.reacts || []).map(r => `<span class="react">${esc(r)}</span>`).join('')}</div></div>`;
+    return `<div class="msg">${avatar}<div>${m.used ? `<div class="used">${s.user} ${t('usou', 'used')} <b>${esc(m.used)}</b></div>` : ''}<div class="who">${m.person ? s.user : `${esc(bot.name || t('Meu bot', 'My bot'))} <i>APP</i>`} <time>21:04</time></div>${m.text ? `<div class="txt${m.gone ? ' gone' : ''}">${format(m.text)}</div>` : ''}${m.embed ? embedHtml(m.embed) : ''}${m.art ? `<div class="art">${m.art}</div>` : ''}${(m.buttons || []).map(b => `<span class="dbtn" data-press="${esc(b.id)}">${esc(b.text)}</span>`).join('')}${(m.reacts || []).map(r => `<span class="react">${esc(r)}</span>`).join('')}</div></div>`;
   }
 
   const num = n => n.toLocaleString(t('pt-BR', 'en-US'));
@@ -93,8 +104,11 @@ const Site = (() => {
   function shopMessage(cfg) {
     const items = cfg.economy_shop.map((x, i) => ({ ...x, i })).filter(x => x.role.trim() && Number(x.price));
     if (!items.length) return { used: '/shop', text: t('A loja está vazia.', 'The shop is empty.') };
-    return { used: '/shop', embed: { title: t('Loja', 'Shop'), desc: `${items.map(x => `${x.emoji} **${x.role}**: ${num(Number(x.price))} ${cfg.economy_name}`.trim()).join('\n')}\n\n${t('Clique para comprar.', 'Click to buy.')}` }, buttons: items.map(x => ({ id: `buy:${x.i}`, text: `${x.emoji} ${x.role}`.trim() })) };
+    return { used: '/shop', embed: { title: t('Loja', 'Shop'), image: cfg.economy_image, desc: `${items.map(x => `${x.emoji} **${x.role}**: ${num(Number(x.price))} ${cfg.economy_name}`.trim()).join('\n')}\n\n${t('Clique para comprar.', 'Click to buy.')}` }, buttons: items.map(x => ({ id: `buy:${x.i}`, text: `${x.emoji} ${x.role}`.trim() })) };
   }
+
+  const levelUpArt = (cfg, level, look) => bannerArt('levels', cfg, { look, top: t('Subiu de nível', 'Level up'), bottom: `${t('Nível', 'Level')} ${level}` });
+  const rankArt = (cfg, { level, xp, need }, place, look) => bannerArt('levels', cfg, { look, top: place, bottom: `${t('Nível', 'Level')} ${level}, ${num(xp)} / ${num(need)} XP`, bar: xp / need });
 
   function systemDemo(id, cfg, bot) {
     const s = sample();
@@ -102,23 +116,28 @@ const Site = (() => {
     switch (id) {
       case 'welcome': case 'goodbye': {
         const get = k => cfg[`${id}_${k}`];
-        if (get('embed')) return show({ embed: { title: get('embed_title'), desc: get('msg'), color: get('embed_color'), image: get('image') } });
-        return show({ text: get('msg'), embed: OrbbisCore.isUrl(get('image')) ? { image: get('image') } : null });
+        const art = bannerArt(id, cfg);
+        if (get('embed')) return show({ embed: { title: get('embed_title'), desc: get('msg'), color: get('embed_color'), image: get('image'), art } });
+        return show({ text: get('msg'), art, embed: !art && OrbbisCore.isUrl(get('image')) ? { image: get('image') } : null });
       }
       case 'automod': return show({ person: true, gone: true, text: t('entra aí: discord.gg/outro-servidor', 'join us: discord.gg/another-server') }, { text: cfg.automod_warn_msg });
       case 'moderation': return show({ used: '/mute', embed: { desc: t('**rafa** foi silenciado por 10 min.\nMotivo: spam', '**rafa** was muted for 10 min.\nReason: spam') } });
       case 'logs': return show({ embed: { title: t('Mensagem editada', 'Message edited'), desc: t(`${s.user}, #geral\n**Antes:** jogo hoje às 8\n**Depois:** jogo hoje às 9`, `${s.user}, #general\n**Before:** game tonight at 8\n**After:** game tonight at 9`) } });
       case 'autorole': return show({ embed: { title: t('Cargo automático', 'Auto role'), desc: t(`{user} entrou e já recebeu o cargo **${cfg.autorole_role}**.`, `{user} joined and got the **${cfg.autorole_role}** role.`) } });
-      case 'tickets': return show({ embed: { title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc }, buttons: [{ id: 'ticket', text: `${cfg.tickets_btn_emoji} ${cfg.tickets_btn_label}`.trim() }] });
-      case 'roles': return show({ embed: { title: cfg.roles_title, desc: cfg.roles_desc }, buttons: cfg.roles_list.map((x, i) => ({ id: `role:${i}`, text: `${x.emoji} ${x.name || x.role}`.trim(), on: x.role.trim() })).filter(b => b.on) });
-      case 'verify': return show({ embed: { title: cfg.verify_title, desc: cfg.verify_desc }, buttons: [{ id: 'verify', text: `${cfg.verify_btn_emoji} ${cfg.verify_btn_label}`.trim() }] });
-      case 'levels': return show({ text: String(cfg.levels_msg).replaceAll('{level}', '5') }, { used: '/rank', embed: { title: s.user, desc: t('**Nível 5**, 3º lugar\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP', '**Level 5**, #3\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP') } });
+      case 'tickets': return show({ embed: { title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc, image: cfg.tickets_image }, buttons: [{ id: 'ticket', text: `${cfg.tickets_btn_emoji} ${cfg.tickets_btn_label}`.trim() }] });
+      case 'roles': return show({ embed: { title: cfg.roles_title, desc: cfg.roles_desc, image: cfg.roles_image }, buttons: cfg.roles_list.map((x, i) => ({ id: `role:${i}`, text: `${x.emoji} ${x.name || x.role}`.trim(), on: x.role.trim() })).filter(b => b.on) });
+      case 'verify': return show({ embed: { title: cfg.verify_title, desc: cfg.verify_desc, image: cfg.verify_image }, buttons: [{ id: 'verify', text: `${cfg.verify_btn_emoji} ${cfg.verify_btn_label}`.trim() }] });
+      case 'levels': {
+        const up = String(cfg.levels_msg).replaceAll('{level}', '5');
+        if (cfg.levels_banner) return show({ text: up, art: levelUpArt(cfg, 5) }, { used: '/rank', art: rankArt(cfg, { level: 5, xp: 290, need: 475 }, t('3º lugar', '#3')) });
+        return show({ text: up }, { used: '/rank', embed: { title: s.user, desc: t('**Nível 5**, 3º lugar\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP', '**Level 5**, #3\n▰▰▰▰▰▰▰▱▱▱▱▱\n290 / 475 XP') } });
+      }
       case 'economy': return show({ used: '/daily', embed: { title: t('Prêmio do dia', 'Daily reward'), desc: `+ ${coins(cfg, cfg.economy_daily + 2 * cfg.economy_streak)}\n${t(`Sequência de 3 dias${cfg.economy_streak ? `, com bônus de ${num(2 * cfg.economy_streak)}` : ''}.`, `3-day streak${cfg.economy_streak ? `, with a bonus of ${num(2 * cfg.economy_streak)}` : ''}.`)}` } }, shopMessage(cfg));
-      case 'giveaway': return show({ used: '/giveaway start', embed: { title: t('Sorteio', 'Giveaway'), desc: t(`**Prêmio:** Nitro de um mês\nReaja com ${cfg.giveaway_emoji} para participar\n**Termina:** em ${cfg.giveaway_duration} minutos`, `**Prize:** One month of Nitro\nReact with ${cfg.giveaway_emoji} to enter\n**Ends:** in ${cfg.giveaway_duration} minutes`) }, reacts: [`${cfg.giveaway_emoji} 24`] });
+      case 'giveaway': return show({ used: '/giveaway start', embed: { title: t('Sorteio', 'Giveaway'), image: cfg.giveaway_image, desc: t(`**Prêmio:** Nitro de um mês\nReaja com ${cfg.giveaway_emoji} para participar\n**Termina:** em ${cfg.giveaway_duration} minutos`, `**Prize:** One month of Nitro\nReact with ${cfg.giveaway_emoji} to enter\n**Ends:** in ${cfg.giveaway_duration} minutes`) }, reacts: [`${cfg.giveaway_emoji} 24`] });
       case 'polls': return show({ used: '/poll', embed: { title: t('Noite de filme na sexta?', 'Movie night on Friday?') }, reacts: [`${cfg.polls_yes} 17`, `${cfg.polls_no} 4`] });
       default: return show({ used: '/serverinfo', embed: { title: s.server, desc: t(`**Membros:** ${s.count}\n**Canais:** 14\n**Cargos:** 6`, `**Members:** ${s.count}\n**Channels:** 14\n**Roles:** 6`) } });
     }
   }
 
-  return { t, esc, icon, store, message, systemDemo, shopMessage, num, coins, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
+  return { t, esc, icon, store, message, systemDemo, levelUpArt, rankArt, shopMessage, num, coins, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
 })();

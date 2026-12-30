@@ -46,6 +46,12 @@ Choose what the bot does, see how it looks on Discord and download it ready to r
 </tr>
 </table>
 
+## Banners with each member's picture
+
+<img src=".github/readme/banners.png" width="100%" alt="Four banners drawn by the bot: welcome, level up, rank with an XP bar and goodbye, each with a picture and a name">
+
+The bot draws one for everyone who joins, leaves or levels up. Pick a background and a color, or use your own image. Members can change theirs with `/banner`.
+
 ## From zero to a running bot
 
 1. **Paste the token** of the bot you created in the [Discord Developer Portal](https://discord.com/developers/applications).
@@ -67,6 +73,7 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step.
 |---|---|
 | `bot-core.js` | Systems, validation, permissions and the ZIP |
 | `bot-runtime.js` | The code that runs inside each bot, with [discord.js](https://discord.js.org) |
+| `banner.js` | The banner drawing, used by the preview and by the bot |
 | `editor.js` | The editor screen |
 | `chat.js` | The test chat |
 | `stage.js` | The 3D particles, in WebGL |
@@ -74,4 +81,4 @@ Plain HTML, CSS and JavaScript, with no dependencies and no build step.
 
 ## Credits
 
-Icons by [Phosphor Icons](https://phosphoricons.com) (MIT) and logos by [Simple Icons](https://simpleicons.org) (CC0). Orbbis is not affiliated with Discord.
+Icons by [Phosphor Icons](https://phosphoricons.com) (MIT) and logos by [Simple Icons](https://simpleicons.org) (CC0). Banners use [Host Grotesk](https://github.com/Element-Type/HostGrotesk) (OFL) and [resvg-js](https://github.com/thx/resvg-js) (MPL 2.0). Orbbis is not affiliated with Discord.

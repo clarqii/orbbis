@@ -1,6 +1,6 @@
 // Chat de teste da página inicial e do editor. Segue as mesmas regras de bot-runtime.js, sem ligar o bot.
 const Chat = (() => {
-  const { t, esc, message, systemDemo, shopMessage, num, coins } = Site;
+  const { t, esc, message, systemDemo, levelUpArt, rankArt, shopMessage, num, coins } = Site;
   const C = OrbbisCore;
   const WHO = 'rafa'; // membro de mentira que recebe as punições
   const name = system => C.pick(C.SYSTEMS[system].name, Site.lang);
@@ -43,7 +43,7 @@ const Chat = (() => {
     state.xp += cfg.levels_xp;
     const now = progress(state.xp);
     const won = cfg.levels_rewards.filter(x => x.role.trim() && Number(x.level) > before && Number(x.level) <= now.level).map(x => `<b>${esc(x.role)}</b>`);
-    return { up: now.level > before && cfg.levels_where !== 'off' ? cfg.levels_msg.replaceAll('{level}', now.level) : '', tip: t(`+${num(cfg.levels_xp)} XP: ${num(now.xp)} de ${num(now.need)} para o nível ${now.level + 1}.`, `+${num(cfg.levels_xp)} XP: ${num(now.xp)} of ${num(now.need)} to level ${now.level + 1}.`) + (won.length ? t(` Lia ganhou o cargo ${won.join(', ')}.`, ` Lia got the ${won.join(', ')} role.`) : '') };
+    return { up: now.level > before && cfg.levels_where !== 'off' ? { text: cfg.levels_msg.replaceAll('{level}', now.level), art: levelUpArt(cfg, now.level, state.look) } : null, tip: t(`+${num(cfg.levels_xp)} XP: ${num(now.xp)} de ${num(now.need)} para o nível ${now.level + 1}.`, `+${num(cfg.levels_xp)} XP: ${num(now.xp)} of ${num(now.need)} to level ${now.level + 1}.`) + (won.length ? t(` Lia ganhou o cargo ${won.join(', ')}.`, ` Lia got the ${won.join(', ')} role.`) : '') };
   }
   // Resposta de cada comando dos sistemas
   function systemReply(command, project, state) {
@@ -59,8 +59,16 @@ const Chat = (() => {
       case 'avatar': return card({ title: 'Lia', desc: t('(a foto da pessoa aparece aqui)', '(the member’s picture shows here)') });
       case 'rank': {
         const { level, xp, need } = progress(state.xp);
+        if (cfg.levels.levels_banner) return message(bot, { used, art: rankArt(cfg.levels, { level, xp, need }, t('3º lugar', '#3'), state.look) });
         const filled = Math.floor(xp / need * 12);
         return card({ title: 'Lia', desc: `**${t('Nível', 'Level')} ${level}**\n${'▰'.repeat(filled)}${'▱'.repeat(12 - filled)}\n${num(xp)} / ${num(need)} XP` });
+      }
+      // No Discord a pessoa escolhe em uma lista. Aqui cada /banner mostra o próximo fundo
+      case 'banner': {
+        const looks = [['waves', '#0b8fc7'], ['dots', '#1f9d55'], ['orbits', '#e0408f'], ['plain', '#f0b232'], ...cfg.levels.levels_banner_list.filter(x => x.name.trim() && C.isUrl(x.image)).map(x => ['', cfg.levels.levels_banner_color, x.image])];
+        const [style, color, image = ''] = looks[state.pick = ((state.pick ?? -1) + 1) % looks.length];
+        state.look = { style, color, image };
+        return message(bot, { used, text: t('Banner salvo. É assim que ele aparece no /rank.', 'Banner saved. This is how it looks in /rank.'), art: rankArt(cfg.levels, progress(state.xp), t('3º lugar', '#3'), state.look) }) + tip(t('No Discord, cada pessoa escolhe o fundo e a cor em uma lista. Use <b>/banner</b> de novo para ver outro.', 'On Discord, each person picks the background and color from a list. Use <b>/banner</b> again to see another one.'));
       }
       case 'leaderboard': return card({ title: t('Ranking de níveis', 'Level leaderboard'), desc: [[WHO, 1240], ['bia', 610], ['Lia', state.xp]].filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([who, xp], n) => `**${n + 1}.** ${who}: ${t('nível', 'level')} ${progress(xp).level}, ${num(xp)} XP`).join('\n') });
       case 'setlevel': state.xp = [0, 1, 2, 3, 4].reduce((sum, n) => sum + xpFor(n), 0); return message(bot, { used, text: t('**Lia** agora está no nível 5.', '**Lia** is now level 5.') });
@@ -123,7 +131,7 @@ const Chat = (() => {
       return message(bot, { person: true, gone: true, text }) + (cfg.automod.automod_warn_msg ? message(bot, { text: cfg.automod.automod_warn_msg }) : '') + (after || strike ? tip(after || strike) : '');
     }
     const xp = systems.levels && !slash ? gainXp(cfg.levels, state) : '';
-    const level = xp ? (xp.up ? message(bot, { text: xp.up }) : '') + tip(xp.tip) : '';
+    const level = xp ? (xp.up && (xp.up.text || xp.up.art) ? message(bot, xp.up) : '') + tip(xp.tip) : '';
     if (own) return person + level + message(bot, replyOf(own));
     const off = Object.keys(C.SYSTEMS).find(id => C.SYSTEMS[id].commands.includes(slash));
     if (off) return person + tip(systems[off] ? t(`<b>/${slash}</b> está desligado nas opções de ${name(off)}.`, `<b>/${slash}</b> is turned off in the ${name(off)} options.`) : t(`<b>/${slash}</b> é do sistema ${name(off)}, que está desligado.`, `<b>/${slash}</b> belongs to ${name(off)}, which is off.`));
@@ -135,7 +143,7 @@ const Chat = (() => {
     const available = C.systemCommands(project);
     return [
       ...project.commands.filter(c => c.name).slice(-3).map(c => c.prefix + c.name),
-      ...['tickets', 'roles', 'verify', 'rank', 'daily', 'shop', 'giveaway', 'poll', 'warn', 'ping', 'serverinfo'].filter(c => available.includes(c)).map(c => `/${c}`),
+      ...['tickets', 'roles', 'verify', 'rank', 'banner', 'daily', 'shop', 'giveaway', 'poll', 'warn', 'ping', 'serverinfo'].filter(c => available.includes(c)).map(c => `/${c}`),
       ...(project.systems.automod && project.systemsConfig.automod.automod_anti_invite ? [`discord.gg/${t('outro-servidor', 'another-server')}`] : []),
     ].slice(0, 7);
   }

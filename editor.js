@@ -149,18 +149,27 @@
     input.focus();
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  // O banner é sempre 1000 x 320. Corta e diminui antes de enviar, e de quebra aceita WebP
+  async function cropToBanner(file) {
+    const image = await createImageBitmap(file);
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 320 });
+    const scale = Math.max(1000 / image.width, 320 / image.height);
+    canvas.getContext('2d').drawImage(image, (1000 - image.width * scale) / 2, (320 - image.height * scale) / 2, image.width * scale, image.height * scale);
+    return new Promise((done, fail) => canvas.toBlob(b => (b ? done(b) : fail(new Error('image'))), 'image/jpeg', .9));
+  }
   function upload(inputId, button) {
     const picker = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp' });
     picker.onchange = async () => {
       const file = picker.files[0];
       if (!file) return;
       if (file.size > 32 * 1024 * 1024) return notice(t('A imagem passa de 32 MB. Escolha uma menor.', 'The image is over 32 MB. Choose a smaller one.'));
+      const before = button.innerHTML;
       button.disabled = true;
-      button.textContent = t('Enviando...', 'Uploading...');
+      button.textContent = button.className === 'x' ? '...' : t('Enviando...', 'Uploading...');
       try {
         const form = new FormData();
         form.append('key', IMGBB_KEY);
-        form.append('image', file);
+        form.append('image', /_banner_(image|list)/.test(inputId) ? await cropToBanner(file) : file, 'banner');
         const res = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: form });
         const url = (await res.json())?.data?.url;
         if (!res.ok || !C.isUrl(url)) throw new Error('upload');
@@ -168,7 +177,7 @@
         if (input) { input.value = url; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); }
       } catch { notice(t('A imagem não foi enviada. Tente de novo ou cole o link dela.', 'The image was not uploaded. Try again or paste its link.')); }
       button.disabled = false;
-      button.innerHTML = icon('upload') + t('Enviar arquivo', 'Upload file');
+      button.innerHTML = before;
     };
     picker.click();
   }
@@ -232,17 +241,18 @@
     const value = project.systemsConfig[sys][f.id];
     const attrs = `id="${id}" data-sys="${sys}" data-f="${f.id}"`;
     const name = esc(label(f.label));
-    if (f.type === 'toggle') return `<div class="field"><label class="switch"><span>${name}</span><input type="checkbox" role="switch" ${attrs} ${value ? 'checked' : ''}></label></div>`;
     const hint = f.hint ? `<p class="hint">${esc(label(f.hint))}</p>` : '';
+    if (f.type === 'toggle') return `<div class="field"><label class="switch"><span>${name}</span><input type="checkbox" role="switch" ${attrs} ${value ? 'checked' : ''}></label>${hint}</div>`;
     const wrap = inner => `<div class="field"><label for="${id}">${name}</label>${inner}${hint}</div>`;
     if (f.type === 'area') return wrap(`${f.vars ? tools(id, true) : ''}<textarea ${attrs}>${esc(value)}</textarea>`);
     if (f.type === 'number') return wrap(`<input type="number" inputmode="numeric" min="0" max="${f.max}" ${attrs} value="${value}">`);
     if (f.type === 'color') return wrap(colorField(attrs, id, value));
     if (f.type === 'select') return wrap(`<select ${attrs}>${Object.entries(f.options).map(([k, v]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`);
-    if (f.type === 'image') return `<div class="field"><label for="${id}">${name}</label>${imageField(id, value).replace(`id="${id}"`, attrs)}</div>`;
-    if (f.type === 'rows') return `<div class="field"><span class="label">${name}</span>${hint}${value.map((row, i) => `<div class="cat${f.cols.length < 3 ? ' two' : ''}" data-i="${i}">${f.cols.map(([key, col, kind]) => {
+    if (f.type === 'image') return `<div class="field"><label for="${id}">${name}</label>${imageField(id, value).replace(`id="${id}"`, attrs)}${hint}</div>`;
+    if (f.type === 'rows') return `<div class="field"><span class="label">${name}</span>${hint}${value.map((row, i) => `<div class="cat${f.cols.some(c => c[2] === 'url') ? ' link' : f.cols.length < 3 ? ' two' : ''}" data-i="${i}">${f.cols.map(([key, col, kind]) => {
       const at = `data-sys="${sys}" data-f="${f.id}" data-col="${key}" aria-label="${label(col)}, ${label(f.item)} ${i + 1}"`;
-      if (kind && kind !== 'number') return `<select ${at}>${Object.entries(kind).map(([k, v]) => `<option value="${k}" ${k === row[key] ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
+      if (kind && typeof kind === 'object') return `<select ${at}>${Object.entries(kind).map(([k, v]) => `<option value="${k}" ${k === row[key] ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
+      if (kind === 'url') return `<input id="r-${f.id}-${i}" ${at} value="${esc(row[key])}" placeholder="https://" inputmode="url" maxlength="500"><button class="x" type="button" data-upload="r-${f.id}-${i}" aria-label="${t('Enviar arquivo', 'Upload file')}">${icon('upload')}</button>`;
       return `<input ${at} value="${esc(row[key])}" ${key === 'emoji' ? 'maxlength="60"' : `placeholder="${label(col)}" ${kind ? 'inputmode="numeric" maxlength="9"' : 'maxlength="100"'}`}>`;
     }).join('')}<button class="x" type="button" data-act="del-row" data-sys="${sys}" data-f="${f.id}" data-i="${i}" aria-label="${t('Apagar', 'Delete')} ${label(f.item)} ${i + 1}">${icon('trash')}</button></div>`).join('')}${value.length < 25 ? `<button class="btn small quiet" type="button" data-act="add-row" data-sys="${sys}" data-f="${f.id}">${icon('plus')}${t('Adicionar', 'Add')} ${label(f.item)}</button>` : ''}</div>`;
     return wrap(`<input ${attrs} value="${esc(value)}" placeholder="${esc(f.placeholder)}">`);
@@ -251,7 +261,7 @@
     el('s3').dataset.shape = openSystem || 'systems'; // as partículas viram o sistema que está aberto
     el('systems').innerHTML = Object.entries(C.SYSTEMS).map(([id, s]) => {
       const on = project.systems[id], open = openSystem === id;
-      return `<div class="sys k k-${id} ${on ? 'on' : ''} ${justOn === id ? 'just' : ''}"><div class="sys-head">${icon(id)}<div class="grow"><h3 id="n-${id}">${label(s.name)}</h3><p>${label(s.desc)}</p></div>${on ? `<button class="btn small quiet" type="button" data-act="open-sys" data-id="${id}" aria-expanded="${open}" aria-label="${t('Opções de', 'Options for')} ${label(s.name)}">${open ? t('Fechar', 'Close') : t('Opções', 'Options')}</button>` : ''}<label class="switch"><input type="checkbox" role="switch" data-toggle="${id}" aria-labelledby="n-${id}" ${on ? 'checked' : ''}></label></div>${on && open ? `<div class="sys-body">${s.note ? `<p class="note">${label(s.note)}</p>` : ''}${s.fields.map(f => fieldHtml(id, f)).join('')}</div>` : ''}</div>`;
+      return `<div class="sys k k-${id} ${on ? 'on' : ''} ${justOn === id ? 'just' : ''}"><div class="sys-head">${icon(id)}<div class="grow"><h3 id="n-${id}">${label(s.name)}</h3><p>${label(s.desc)}</p></div>${on ? `<button class="btn small quiet" type="button" data-act="open-sys" data-id="${id}" aria-expanded="${open}" aria-label="${t('Opções de', 'Options for')} ${label(s.name)}">${open ? t('Fechar', 'Close') : t('Opções', 'Options')}</button>` : ''}<label class="switch"><input type="checkbox" role="switch" data-toggle="${id}" aria-labelledby="n-${id}" ${on ? 'checked' : ''}></label></div>${on && open ? `<div class="sys-body">${s.note ? `<p class="note">${label(s.note)}</p>` : ''}${s.fields.filter(f => !f.when || [f.when].flat().every(w => project.systemsConfig[id][w])).map(f => fieldHtml(id, f)).join('')}</div>` : ''}</div>`;
     }).join('');
   }
   const numeric = (sys, f, col) => C.SYSTEMS[sys].fields.find(x => x.id === f).cols.find(x => x[0] === col)[2] === 'number';
@@ -285,6 +295,9 @@
       return;
     }
     if (e.target.type === 'number') e.target.value = project.systemsConfig[e.target.dataset.sys][e.target.dataset.f];
+    // Abre ou esconde as opções que dependem desta chave
+    const { sys, f } = e.target.dataset;
+    if (sys && C.SYSTEMS[sys].fields.some(x => x.when && [x.when].flat().includes(f))) { drawSystems(); el(`f-${f}`).focus({ preventScroll: true }); return; }
     if (e.target.id.endsWith('_image')) { const keep = e.target.id; drawSystems(); el(keep).focus(); }
   });
 
@@ -332,9 +345,20 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  function downloadBot() {
+  // O desenho e a fonte do banner, para o ZIP de quem ligou ele
+  async function bannerParts() {
+    const fonts = await Promise.all(['banner-500.ttf', 'banner-700.ttf'].map(async name => {
+      const res = await fetch(`fonts/${name}`);
+      if (!res.ok) throw new Error(name);
+      return [name, new Uint8Array(await res.arrayBuffer())];
+    }));
+    return { source: BANNER_SOURCE, fonts };
+  }
+  async function downloadBot() {
     if (C.findProblems(project, token, Site.lang).length) return drawDownload();
-    saveFile(C.makeZip(C.botFiles(project, token, host, Site.lang, BOT_RUNTIME)), 'application/zip', `${C.slug(project.bot.name)}${host === 'pc' ? '' : `-${host}`}.zip`);
+    let art = null;
+    try { if (C.usesBanner(project)) art = await bannerParts(); } catch { return notice(t('Não consegui baixar a fonte do banner. Confira a internet e tente de novo.', 'Could not download the banner font. Check your connection and try again.')); }
+    saveFile(C.makeZip(C.botFiles(project, token, host, Site.lang, BOT_RUNTIME, art)), 'application/zip', `${C.slug(project.bot.name)}${host === 'pc' ? '' : `-${host}`}.zip`);
     downloaded = true;
     setTimeout(() => Stage.wave(), 900);
     drawDownload();
@@ -488,7 +512,7 @@
     'del-cmd': d => { const c = project.commands[d.i]; if (confirm(t(`Apagar o comando ${c.prefix}${c.name}?`, `Delete the ${c.prefix}${c.name} command?`))) { project.commands.splice(d.i, 1); drawCommands(); changed(); } },
     'cancel-cmd': () => { draft = null; drawCommands(); preview(); },
     'open-sys': d => { openSystem = openSystem === d.id ? null : d.id; shownSystem = d.id; drawSystems(); preview(); el('systems').querySelector(`[data-act=open-sys][data-id=${d.id}]`).focus({ preventScroll: true }); },
-    'add-row': d => { const list = project.systemsConfig[d.sys][d.f]; list.push(Object.fromEntries(C.SYSTEMS[d.sys].fields.find(f => f.id === d.f).cols.map(([key, , kind]) => [key, kind && kind !== 'number' ? Object.keys(kind)[0] : '']))); shownSystem = d.sys; drawSystems(); changed(); [...document.querySelectorAll(`input[data-f="${d.f}"]`)].at(-1).closest('.cat').querySelector('input:not([data-col=emoji])').focus(); },
+    'add-row': d => { const list = project.systemsConfig[d.sys][d.f]; list.push(Object.fromEntries(C.SYSTEMS[d.sys].fields.find(f => f.id === d.f).cols.map(([key, , kind]) => [key, kind && typeof kind === 'object' ? Object.keys(kind)[0] : '']))); shownSystem = d.sys; drawSystems(); changed(); [...document.querySelectorAll(`input[data-f="${d.f}"]`)].at(-1).closest('.cat').querySelector('input:not([data-col=emoji])').focus(); },
     'del-row': d => { project.systemsConfig[d.sys][d.f].splice(d.i, 1); shownSystem = d.sys; drawSystems(); changed(); },
     download: downloadBot,
     export: exportProject,

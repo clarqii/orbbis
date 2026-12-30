@@ -12,6 +12,16 @@ const OrbbisCore = (() => {
 
   // O mesmo, sem o emoji. O terceiro item diz o que cabe na coluna: 'number' ou uma lista de opções
   const table = (id, label, item, cols, def, hint) => ({ id, type: 'rows', label, item, cols, def: [def, def], hint });
+  // O banner com a foto e o nome da pessoa. Os outros campos só aparecem com ele ligado
+  const BANNER_STYLES = { plain: ['Liso', 'Plain'], waves: ['Ondas', 'Waves'], dots: ['Pontos', 'Dots'], orbits: ['Órbitas', 'Orbits'] };
+  const banner = (id, name, top, bottom) => [
+    { ...toggle(`${id}_banner`, name, false), hint: ['O bot desenha uma imagem para cada pessoa. Ele passa a usar mais memória.', 'The bot draws an image for each person. It will use more memory.'] },
+    { id: `${id}_banner_style`, type: 'select', label: ['Fundo do banner', 'Banner background'], def: 'plain', options: BANNER_STYLES },
+    { id: `${id}_banner_color`, type: 'color', label: ['Cor do banner', 'Banner color'], def: '#7c3aed' },
+    { ...image(`${id}_banner_image`, ['Imagem no fundo do banner (opcional)', 'Banner background image (optional)']), hint: ['PNG, JPG ou GIF parado, de preferência com 1000 x 320. Entra no lugar do fundo escolhido.', 'PNG, JPG or still GIF, ideally 1000 x 320. It replaces the background above.'] },
+    ...(top ? [text(`${id}_banner_top`, ['Texto acima do nome', 'Text above the name'], top)] : []),
+    ...(bottom ? [text(`${id}_banner_bottom`, ['Texto abaixo do nome', 'Text below the name'], bottom)] : []),
+  ].map((f, n) => (n ? { ...f, when: `${id}_banner` } : f));
   const PUNISHMENTS = { mute10: ['Silenciar por 10 minutos', 'Mute for 10 minutes'], mute60: ['Silenciar por 1 hora', 'Mute for 1 hour'], mute1440: ['Silenciar por 1 dia', 'Mute for 1 day'], mute10080: ['Silenciar por 7 dias', 'Mute for 7 days'], kick: ['Expulsar', 'Kick'], ban: ['Banir', 'Ban'] };
 
   const CHANNEL = ['Canal (nome ou ID)', 'Channel (name or ID)'];
@@ -29,6 +39,7 @@ const OrbbisCore = (() => {
         text('welcome_embed_title', ['Título do cartão', 'Embed title'], ['Chegou gente nova', 'Someone new is here']),
         { id: 'welcome_embed_color', type: 'color', label: ['Cor do cartão', 'Embed color'], def: '#7c3aed' },
         image('welcome_image', ['Imagem ou GIF', 'Image or GIF']),
+        ...banner('welcome', ['Banner com a foto e o nome de quem entrou', 'Banner with the new member’s picture and name'], ['Boas-vindas ao {server}', 'Welcome to {server}'], ['Você é o membro nº {membercount}', 'You are member #{membercount}']),
       ],
     },
     goodbye: {
@@ -39,6 +50,7 @@ const OrbbisCore = (() => {
         area('goodbye_msg', ['Mensagem', 'Message'], ['{username} saiu do servidor. Até a próxima!', '{username} left the server. See you around!'], true),
         toggle('goodbye_embed', ['Mostrar em um cartão (embed)', 'Show in an embed'], false),
         image('goodbye_image', ['Imagem ou GIF', 'Image or GIF']),
+        ...banner('goodbye', ['Banner com a foto e o nome de quem saiu', 'Banner with the picture and name of who left'], ['Até a próxima', 'See you around'], ['Agora somos {membercount} no {server}', 'We are now {membercount} in {server}']),
       ],
     },
     automod: {
@@ -91,6 +103,7 @@ const OrbbisCore = (() => {
         text('tickets_channel', ['Canal do painel (vazio usa o canal do comando)', 'Panel channel (empty uses the command channel)'], '', 'suporte'),
         text('tickets_embed_title', ['Título do painel', 'Panel title'], ['Central de ajuda', 'Help center']),
         area('tickets_embed_desc', ['Texto do painel', 'Panel text'], ['Precisa de ajuda? Abra um ticket e a equipe responde em um canal só seu.', 'Need help? Open a ticket and the team will answer in a private channel.']),
+        image('tickets_image', ['Banner do painel, imagem ou GIF (opcional)', 'Panel banner, image or GIF (optional)']),
         text('tickets_btn_label', ['Texto do botão', 'Button text'], ['Abrir ticket', 'Open ticket']),
         text('tickets_btn_emoji', ['Emoji do botão (opcional)', 'Button emoji (optional)'], '🎫'),
         rows('tickets_categories', ['Categorias', 'Categories'], ['categoria', 'category'], [['name', ['Nome', 'Name']], ['desc', ['Descrição', 'Description']]], [
@@ -113,6 +126,7 @@ const OrbbisCore = (() => {
         text('roles_channel', ['Canal do painel (vazio usa o canal do comando)', 'Panel channel (empty uses the command channel)'], '', 'cargos'),
         text('roles_title', ['Título do painel', 'Panel title'], ['Escolha os seus cargos', 'Pick your roles']),
         area('roles_desc', ['Texto do painel', 'Panel text'], ['Clique para receber um cargo. Clique de novo para tirar.', 'Click to get a role. Click again to remove it.']),
+        image('roles_image', ['Banner do painel, imagem ou GIF (opcional)', 'Panel banner, image or GIF (optional)']),
         { ...rows('roles_list', ['Botões', 'Buttons'], ['botão', 'button'], [['name', ['Texto do botão', 'Button text']], ['role', ['Cargo no servidor', 'Role in the server']]], [
           [{ emoji: '🎮', name: 'Jogos', role: 'Jogos' }, { emoji: '📢', name: 'Avisos', role: 'Avisos' }, { emoji: '🎁', name: 'Sorteios', role: 'Sorteios' }],
           [{ emoji: '🎮', name: 'Games', role: 'Games' }, { emoji: '📢', name: 'News', role: 'News' }, { emoji: '🎁', name: 'Giveaways', role: 'Giveaways' }],
@@ -130,6 +144,7 @@ const OrbbisCore = (() => {
         text('verify_remove_role', ['Cargo para tirar ao verificar (opcional)', 'Role to remove when verified (optional)']),
         text('verify_title', ['Título do painel', 'Panel title'], ['Verificação', 'Verification']),
         area('verify_desc', ['Texto do painel', 'Panel text'], ['Clique no botão para liberar o servidor.', 'Click the button to open the server.']),
+        image('verify_image', ['Banner do painel, imagem ou GIF (opcional)', 'Panel banner, image or GIF (optional)']),
         text('verify_btn_label', ['Texto do botão', 'Button text'], ['Quero entrar', 'Let me in']),
         text('verify_btn_emoji', ['Emoji do botão (opcional)', 'Button emoji (optional)'], '✅'),
         toggle('verify_question', ['Pedir uma conta simples, para segurar robôs', 'Ask a simple sum, to hold back bots'], true),
@@ -139,7 +154,7 @@ const OrbbisCore = (() => {
     },
     levels: {
       name: ['Níveis', 'Levels'], desc: ['Dá XP a quem conversa e cargos a quem sobe de nível.', 'Gives XP for chatting and roles for leveling up.'],
-      commands: ['rank', 'leaderboard', 'setlevel'],
+      commands: ['rank', 'banner', 'leaderboard', 'setlevel'],
       fields: [
         number('levels_xp', ['XP por mensagem, em média', 'XP per message, on average'], 20, 1000),
         { ...number('levels_cooldown', ['Segundos entre uma mensagem que conta e outra', 'Seconds between messages that count'], 60, 3600), hint: ['Evita que alguém suba de nível fazendo spam. O nível 1 pede 100 XP, e cada nível pede um pouco mais.', 'Keeps people from leveling up with spam. Level 1 takes 100 XP, and each level takes a bit more.'] },
@@ -149,6 +164,9 @@ const OrbbisCore = (() => {
         table('levels_rewards', ['Cargos por nível', 'Level roles'], ['cargo', 'role'], [['level', ['Nível', 'Level'], 'number'], ['role', ['Cargo no servidor', 'Role in the server']]], [], ['Crie os cargos no servidor primeiro e escreva o nome igual. Cargos com permissões de equipe não são entregues.', 'Create the roles in the server first and write the same name. Roles with staff permissions are not given.']),
         toggle('levels_stack', ['Manter os cargos dos níveis anteriores', 'Keep the roles from earlier levels'], true),
         text('levels_ignore', ['Canais que não dão XP, separados por vírgula', 'Channels that give no XP, separated by commas'], '', 'comandos, spam'),
+        ...banner('levels', ['Banner com foto no aviso de nível e no /rank', 'Picture banner on level ups and in /rank']),
+        { ...toggle('levels_banner_members', ['Cada pessoa escolhe o próprio banner com /banner', 'Members pick their own banner with /banner'], true), when: 'levels_banner' },
+        { ...table('levels_banner_list', ['Suas imagens para as pessoas escolherem', 'Your images for members to pick'], ['imagem', 'image'], [['name', ['Nome', 'Name']], ['image', ['Link da imagem', 'Image link'], 'url']], [], ['Entram na lista do /banner junto com os quatro fundos prontos. As pessoas não enviam imagens próprias, só escolhem as suas.', 'They join the four ready-made backgrounds in /banner. Members cannot upload images, they only pick from yours.']), when: ['levels_banner', 'levels_banner_members'] },
       ],
     },
     economy: {
@@ -165,6 +183,7 @@ const OrbbisCore = (() => {
         number('economy_work_cooldown', ['Minutos entre um trabalho e outro', 'Minutes between jobs'], 60, 10080),
         toggle('economy_bet', ['Permitir /bet: dobra ou perde o valor', 'Allow /bet: double or nothing'], true),
         number('economy_bet_max', ['Aposta máxima (0 sem limite)', 'Highest bet (0 for no limit)'], 1000, 1000000000),
+        image('economy_image', ['Banner da loja, imagem ou GIF (opcional)', 'Shop banner, image or GIF (optional)']),
         { ...rows('economy_shop', ['Loja de cargos', 'Role shop'], ['item', 'item'], [['role', ['Cargo no servidor', 'Role in the server']], ['price', ['Preço', 'Price'], 'number']], [
           [{ emoji: '🌟', role: 'VIP', price: '5000' }, { emoji: '🎨', role: 'Colorido', price: '2000' }],
           [{ emoji: '🌟', role: 'VIP', price: '5000' }, { emoji: '🎨', role: 'Colorful', price: '2000' }],
@@ -178,6 +197,7 @@ const OrbbisCore = (() => {
         number('giveaway_duration', ['Duração padrão em minutos', 'Default duration in minutes'], 60, 35000),
         text('giveaway_emoji', ['Emoji para participar', 'Emoji to enter'], '🎉'),
         text('giveaway_winner_msg', ['Mensagem do resultado', 'Winner message'], ['{winner} ganhou **{prize}**!', '{winner} won **{prize}**!']),
+        image('giveaway_image', ['Banner do sorteio, imagem ou GIF (opcional)', 'Giveaway banner, image or GIF (optional)']),
         { ...text('giveaway_role', ['Cargo que pode criar sorteios (opcional)', 'Role that can start giveaways (optional)'], '', ''), hint: ['Quem pode gerenciar o servidor sempre consegue. Vazio, só essas pessoas.', 'People who can manage the server always can. If empty, only they can.'] },
         number('giveaway_min_account_age', ['Idade mínima da conta em dias', 'Minimum account age in days'], 0, 3650),
       ],
@@ -231,6 +251,7 @@ const OrbbisCore = (() => {
     if (value === undefined || value === null) return fallback;
     const cell = (kind, key, v) => {
       if (kind === 'number') return digits(v);
+      if (kind === 'url') return str(v, 500).trim();
       if (kind) return Object.hasOwn(kind, v) ? v : Object.keys(kind)[0];
       return str(v, key === 'emoji' ? 60 : 100);
     };
@@ -361,10 +382,12 @@ const OrbbisCore = (() => {
     return project.commands.length > 0 || JSON.stringify([project.systems, project.systemsConfig]) !== JSON.stringify([blank.systems, blank.systemsConfig]);
   }
 
+  const BANNER_SYSTEMS = ['welcome', 'goodbye', 'levels'];
+  const usesBanner = (project, id) => (id ? [id] : BANNER_SYSTEMS).some(x => project.systems[x] && project.systemsConfig[x][`${x}_banner`]);
   const activeSystems = project => Object.keys(SYSTEMS).filter(id => project.systems[id]);
 
   function systemCommands(project) {
-    return activeSystems(project).flatMap(id => SYSTEMS[id].commands.filter(name => id !== 'info' || project.systemsConfig.info[`info_${name}`]));
+    return activeSystems(project).flatMap(id => SYSTEMS[id].commands.filter(name => (id === 'info' ? project.systemsConfig.info[`info_${name}`] : name !== 'banner' || (project.systemsConfig.levels.levels_banner && project.systemsConfig.levels.levels_banner_members))));
   }
 
   // Devolve null quando está tudo certo, ou a frase que explica o que corrigir
@@ -420,6 +443,14 @@ const OrbbisCore = (() => {
         if (!x.role.trim() && Number(x.level)) problems.push({ step: 3, text: say(`Níveis: diga qual cargo o nível ${x.level} dá.`, `Levels: choose the role for level ${x.level}.`) });
       }
     }
+    if (project.systems.levels && cfg.levels.levels_banner) for (const x of cfg.levels.levels_banner_list) {
+      if (!x.name.trim() !== !x.image) problems.push({ step: 3, text: say('Níveis: cada imagem do /banner precisa de nome e link.', 'Levels: each /banner image needs a name and a link.') });
+      else if (x.image && !isUrl(x.image)) problems.push({ step: 3, text: say(`Níveis: o link da imagem "${x.name}" não começa com https://.`, `Levels: the link for the image "${x.name}" does not start with https://.`) });
+    }
+    for (const id of BANNER_SYSTEMS) {
+      const links = usesBanner(project, id) ? [cfg[id][`${id}_banner_image`], ...(id === 'levels' ? cfg.levels.levels_banner_list.map(x => x.image) : [])] : [];
+      if (links.some(x => /\.(webp|avif|svg)([?#]|$)/i.test(x))) problems.push({ step: 3, text: `${pick(SYSTEMS[id].name, lang)}: ${say('a imagem do banner precisa ser PNG, JPG ou GIF.', 'the banner image must be PNG, JPG or GIF.')}` });
+    }
     need('economy', 'economy_name', 'Economia: dê um nome à moeda.', 'Economy: name the currency.');
     if (project.systems.economy) for (const x of cfg.economy.economy_shop) {
       if (x.role.trim() && !Number(x.price)) problems.push({ step: 3, text: say(`Economia: diga o preço do cargo "${x.role}".`, `Economy: set the price of the "${x.role}" role.`) });
@@ -473,6 +504,7 @@ const OrbbisCore = (() => {
     if (systems.tickets) systems.tickets.tickets_categories = systems.tickets.tickets_categories.filter(c => c.name.trim());
     if (systems.roles) systems.roles.roles_list = systems.roles.roles_list.map(x => ({ emoji: x.emoji.trim(), name: x.name.trim(), role: x.role.trim() })).filter(x => x.role);
     if (systems.moderation) systems.moderation.mod_steps = systems.moderation.mod_steps.map(x => ({ count: Number(x.count), action: x.action })).filter(x => x.count).sort((a, b) => a.count - b.count);
+    if (systems.levels) systems.levels.levels_banner_list = systems.levels.levels_banner_list.map(x => ({ name: x.name.trim(), image: x.image })).filter(x => x.name && isUrl(x.image));
     if (systems.levels) systems.levels.levels_rewards = systems.levels.levels_rewards.map(x => ({ level: Number(x.level), role: x.role.trim() })).filter(x => x.level && x.role).sort((a, b) => a.level - b.level);
     if (systems.economy) Object.assign(systems.economy, { economy_name: systems.economy.economy_name.trim(), economy_emoji: systems.economy.economy_emoji.trim(), economy_shop: systems.economy.economy_shop.map(x => ({ emoji: x.emoji.trim(), role: x.role.trim(), price: Number(x.price) })).filter(x => x.role && x.price) });
     if (systems.verify) systems.verify.verify_btn_emoji = systems.verify.verify_btn_emoji.trim();
@@ -506,18 +538,21 @@ const OrbbisCore = (() => {
     digitalocean: { name: 'DigitalOcean', url: 'https://www.digitalocean.com' },
   };
 
-  function botFiles(project, token, host, lang, runtime) {
+  // art: { source, fonts }, o desenho do banner e a fonte dele. Só entra no ZIP de quem ligou o banner
+  function botFiles(project, token, host, lang, runtime, art) {
+    const draws = Boolean(art) && usesBanner(project);
     const say = (p, e) => pick([p, e], lang);
     const id = slug(project.bot.name);
     const oneLine = v => String(v).replace(/[\r\n]+/g, ' ').trim();
     const files = [
       ['index.js', runtime],
       ['config.json', JSON.stringify(botConfig(project, lang), null, 2)],
-      ['package.json', JSON.stringify({ name: id, version: '1.0.0', private: true, main: 'index.js', scripts: { start: 'node index.js' }, engines: { node: '>=20' }, dependencies: { 'discord.js': '^14.17.0', dotenv: '^16.4.5' } }, null, 2)],
+      ['package.json', JSON.stringify({ name: id, version: '1.0.0', private: true, main: 'index.js', scripts: { start: 'node index.js' }, engines: { node: '>=20' }, dependencies: { ...(draws ? { '@resvg/resvg-js': '^2.6.2' } : {}), 'discord.js': '^14.17.0', dotenv: '^16.4.5' } }, null, 2)],
       ['.env', `TOKEN=${oneLine(token)}\n`],
       ['.env.example', 'TOKEN=\n'],
       ['.gitignore', 'node_modules/\n.env\ndata.json*\n'],
       ['README.md', botReadme(project, lang)],
+      ...(draws ? [['banner.js', art.source], ...art.fonts] : []),
     ];
     const keep = (p, e) => (keepsData(project) ? [say(p, e)] : []);
     const guide = (name, steps) => files.push([`${say('COMO-HOSPEDAR', 'HOSTING')}.md`, `# ${name}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n`]);
@@ -530,7 +565,7 @@ const OrbbisCore = (() => {
         ['start.sh', '#!/bin/sh\ncd "$(dirname "$0")" && npm install && node index.js\n'],
       );
     } else if (host === 'discloud') {
-      files.push(['discloud.config', `NAME=${oneLine(project.bot.name) || 'Bot'}\nTYPE=bot\nMAIN=index.js\nRAM=100\nVERSION=recommended\nAUTORESTART=true\n`]);
+      files.push(['discloud.config', `NAME=${oneLine(project.bot.name) || 'Bot'}\nTYPE=bot\nMAIN=index.js\nRAM=${draws ? 200 : 100}\nVERSION=recommended\nAUTORESTART=true\n`]);
       guide('Discloud', [say('Entre em https://discloud.com e envie este ZIP sem extrair.', 'Open https://discloud.com and upload this ZIP without extracting it.'), ...keep('Para atualizar o bot, use a opção de commit. Ela mantém os arquivos que não estão no ZIP, como o `data.json`, onde ficam avisos, níveis, moedas e sorteios.', 'To update the bot, use the commit option. It keeps files that are not in the ZIP, such as `data.json`, which stores warnings, levels, coins and giveaways.')]);
     } else if (host === 'railway') {
       files.push(['railway.json', JSON.stringify({ deploy: { startCommand: 'node index.js', restartPolicyType: 'ON_FAILURE' } }, null, 2)]);
@@ -555,7 +590,7 @@ const OrbbisCore = (() => {
     const body = [], central = [];
     let offset = 0;
     for (const [name, content] of files) {
-      const n = enc.encode(name), data = enc.encode(content), crc = crc32(data);
+      const n = enc.encode(name), data = typeof content === 'string' ? enc.encode(content) : content, crc = crc32(data);
       const common = [[2, 20], [2, 0x0800], [2, 0], [2, time], [2, date], [4, crc], [4, data.length], [4, data.length], [2, n.length], [2, 0]];
       const head = pack([[4, 0x04034b50], ...common]);
       body.push(head, n, data);
@@ -570,6 +605,6 @@ const OrbbisCore = (() => {
     return out;
   }
 
-  return { TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
+  return { TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, usesBanner, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
 })();
 if (typeof module !== 'undefined') module.exports = OrbbisCore;

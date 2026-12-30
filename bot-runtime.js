@@ -37,7 +37,7 @@ const recentMessages = new Map();
 // ── Dados que sobrevivem a um reinício: avisos, níveis, moedas, sorteios e enquetes em andamento ──
 // Ficam em data.json. Em hospedagens que apagam os arquivos, aponte DATA_DIR para um disco ou volume
 const DATA_FILE = path.join(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || __dirname, 'data.json');
-const data = { warnings: {}, levels: {}, wallets: {}, timed: [] };
+const data = { warnings: {}, levels: {}, wallets: {}, banners: {}, timed: [] };
 const isObject = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const keepValid = (list, valid) => (isObject(list) ? Object.fromEntries(Object.entries(list).filter(([, v]) => valid(v))) : {});
 try {
@@ -45,6 +45,7 @@ try {
   if (isObject(saved)) {
     data.warnings = keepValid(saved.warnings, Array.isArray);
     data.levels = keepValid(saved.levels, xp => Number.isFinite(xp) && xp >= 0);
+    data.banners = keepValid(saved.banners, isObject);
     data.wallets = keepValid(saved.wallets, w => isObject(w) && Number.isFinite(w.coins) && w.coins >= 0);
   }
   if (saved && Array.isArray(saved.timed)) data.timed = saved.timed.filter(x => x && x.id && x.channel && Number.isFinite(x.ends));
@@ -97,6 +98,78 @@ function fill(text, member) {
     membercount: String(member.guild.memberCount),
   };
   return String(text || '').replace(/\{(user|username|server|membercount)\}/g, (_, key) => values[key]);
+}
+
+// ── Banner com a foto e o nome da pessoa ──
+const bannerSystems = ['welcome', 'goodbye', 'levels'].filter(id => sys[id] && sys[id][`${id}_banner`]);
+let artist = null;
+if (bannerSystems.length) {
+  try {
+    artist = { ...require('./banner.js'), render: require('@resvg/resvg-js').renderAsync };
+  } catch (err) {
+    console.warn(t('Os banners ficaram desligados: falta um pacote. Rode npm install na pasta do bot.', 'Banners are off: a package is missing. Run npm install in the bot folder.'), err.message.split('\n')[0]);
+  }
+}
+const BANNER_STYLES = { plain: t('Liso', 'Plain'), waves: t('Ondas', 'Waves'), dots: t('Pontos', 'Dots'), orbits: t('Órbitas', 'Orbits') };
+const BANNER_COLORS = { '#7c3aed': t('Roxo', 'Purple'), '#5865f2': t('Azul', 'Blue'), '#0b8fc7': t('Azul claro', 'Light blue'), '#1f9d55': t('Verde', 'Green'), '#f0b232': t('Amarelo', 'Yellow'), '#e8662a': t('Laranja', 'Orange'), '#d93a3f': t('Vermelho', 'Red'), '#e0408f': t('Rosa', 'Pink'), '#23232a': t('Preto', 'Black'), '#ececf1': t('Branco', 'White') };
+const membersPickBanner = Boolean(artist && bannerSystems.includes('levels') && sys.levels.levels_banner_members);
+const bannerImages = membersPickBanner ? sys.levels.levels_banner_list.slice(0, 20).map(x => ({ id: `img:${cut(x.name, 90)}`, ...x })) : [];
+
+// Baixa uma imagem e devolve os dados dela, do jeito que o desenho aceita
+async function picture(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (Number(res.headers.get('content-length')) > 4e6) throw new Error(t('a imagem passa de 4 MB', 'the image is over 4 MB'));
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const type = { '89504e47': 'png', 47494638: 'gif' }[bytes.toString('hex', 0, 4)] || (bytes[0] === 0xff && bytes[1] === 0xd8 ? 'jpeg' : '');
+  if (!type || bytes.length > 4e6) throw new Error(t('use uma imagem PNG, JPG ou GIF de até 4 MB', 'use a PNG, JPG or GIF image up to 4 MB'));
+  return `data:image/${type};base64,${bytes.toString('base64')}`;
+}
+// Os últimos fundos ficam na memória para não baixar de novo a cada banner
+const backdrops = new Map();
+function backdrop(url) {
+  if (!backdrops.has(url)) {
+    if (backdrops.size >= 4) backdrops.delete(backdrops.keys().next().value);
+    backdrops.set(url, picture(url).catch(err => {
+      console.warn(t(`Não consegui usar a imagem do banner (${url}): ${err.message}`, `Could not use the banner image (${url}): ${err.message}`));
+      setTimeout(() => backdrops.delete(url), 10 * MINUTE);
+      return '';
+    }));
+  }
+  return backdrops.get(url);
+}
+// O que a pessoa escolheu no /banner. Se a imagem saiu da lista, vale o banner do servidor
+function lookOf(guild, user) {
+  const saved = membersPickBanner && data.banners[keyOf(guild, user)];
+  if (!saved) return {};
+  const look = saved.color ? { color: saved.color } : {};
+  const mine = bannerImages.find(x => x.id === saved.background);
+  if (mine) look.image = mine.image;
+  else if (Object.hasOwn(BANNER_STYLES, saved.background || '')) Object.assign(look, { style: saved.background, image: '' });
+  return look;
+}
+// Devolve o arquivo para anexar, ou null. Sem o banner, a mensagem sai do jeito comum
+async function drawBanner(id, guild, user, shown, extra = {}) {
+  if (!artist || !bannerSystems.includes(id)) return null;
+  const option = key => sys[id][`${id}_banner_${key}`];
+  try {
+    const name = artist.nameFor(shown, user.username);
+    const words = { user: name, username: name, server: guild.name, membercount: String(guild.memberCount) };
+    const write = text => String(text || '').replace(/\{(user|username|server|membercount)\}/g, (_, key) => words[key]);
+    const look = { style: option('style'), color: option('color'), image: option('image'), ...extra.look };
+    const [photo, background] = await Promise.all([picture(user.displayAvatarURL({ extension: 'png', forceStatic: true, size: 256 })).catch(() => ''), look.image ? backdrop(look.image) : '']);
+    const drawing = artist.svg({ style: look.style, color: look.color, background, photo, name, top: write(extra.top ?? option('top')), bottom: write(extra.bottom ?? option('bottom')), bar: extra.bar });
+    const image = await artist.render(drawing, { font: { fontFiles: ['banner-500.ttf', 'banner-700.ttf'].map(f => path.join(__dirname, f)), loadSystemFonts: false, defaultFontFamily: 'Host Grotesk' } });
+    return { attachment: image.asPng(), name: 'banner.png' };
+  } catch (err) {
+    console.warn(t(`Não consegui desenhar o banner: ${err.message}`, `Could not draw the banner: ${err.message}`));
+    return null;
+  }
+}
+function rankBanner(guild, user, shown) {
+  const { level, xp, need } = progress(data.levels[keyOf(guild, user)] || 0);
+  const place = ranking(data.levels, guild).findIndex(x => x.id === user.id) + 1;
+  return drawBanner('levels', guild, user, shown, { look: lookOf(guild, user), top: place ? t(`${place}º lugar`, `#${place}`) : guild.name, bottom: `${t('Nível', 'Level')} ${level}, ${num(xp)} / ${num(need)} XP`, bar: xp / need });
 }
 
 const cleanName = name => String(name || '').trim().replace(/^[#@]/, '').toLowerCase();
@@ -169,6 +242,10 @@ function buildSlashCommands() {
   if (sys.levels) {
     list.push(
       { name: 'rank', description: t('Mostra o nível de um membro', 'Show a member level'), options: [user(false)] },
+      ...(membersPickBanner ? [{ name: 'banner', description: t('Muda o seu banner do /rank', 'Change your /rank banner'), options: [
+        { type: 3, name: 'background', description: t('Fundo do banner', 'Banner background'), required: false, choices: [...Object.entries(BANNER_STYLES).map(([value, name]) => ({ name, value })), ...bannerImages.map(x => ({ name: cut(x.name, 100), value: x.id })), { name: t('Voltar ao banner do servidor', 'Back to the server banner'), value: 'reset' }] },
+        { type: 3, name: 'color', description: t('Cor do banner', 'Banner color'), required: false, choices: Object.entries(BANNER_COLORS).map(([value, name]) => ({ name, value })) },
+      ] }] : []),
       { name: 'leaderboard', description: t('Mostra quem tem mais XP', 'Show who has the most XP') },
       { name: 'setlevel', description: t('Muda o nível de um membro', 'Change a member level'), defaultMemberPermissions: PermissionFlagsBits.ManageGuild, options: [user(true), { type: 4, name: 'level', description: t('Nível', 'Level'), required: true, minValue: 0, maxValue: 500 }] },
     );
@@ -280,12 +357,30 @@ const handlers = {
     return i.reply(privately(t(`${deleted.size} mensagens apagadas. O Discord não deixa apagar as que têm mais de 14 dias.`, `${deleted.size} messages deleted. Discord does not allow deleting ones older than 14 days.`)));
   },
 
-  rank: i => {
+  rank: async i => {
     const target = i.options.getUser('user') || i.user;
+    if (artist && bannerSystems.includes('levels')) {
+      await i.deferReply();
+      const member = target.id === i.user.id ? i.member : i.guild.members.cache?.get(target.id);
+      const file = await rankBanner(i.guild, target, member?.displayName || target.globalName);
+      if (file) return i.editReply({ files: [file] });
+    }
     const { level, xp, need } = progress(data.levels[keyOf(i.guild, target)] || 0);
     const place = ranking(data.levels, i.guild).findIndex(x => x.id === target.id) + 1;
     const filled = Math.floor(xp / need * 12);
-    return i.reply({ embeds: [embed({ title: target.username, thumbnail: target.displayAvatarURL({ size: 256 }), desc: `**${t('Nível', 'Level')} ${level}**${place ? `, ${t(`${place}º lugar`, `#${place}`)}` : ''}\n${'\u25b0'.repeat(filled)}${'\u25b1'.repeat(12 - filled)}\n${num(xp)} / ${num(need)} XP` })] });
+    const card = { embeds: [embed({ title: target.username, thumbnail: target.displayAvatarURL({ size: 256 }), desc: `**${t('Nível', 'Level')} ${level}**${place ? `, ${t(`${place}º lugar`, `#${place}`)}` : ''}\n${'\u25b0'.repeat(filled)}${'\u25b1'.repeat(12 - filled)}\n${num(xp)} / ${num(need)} XP` })] };
+    return i.deferred ? i.editReply(card) : i.reply(card);
+  },
+  banner: async i => {
+    const background = i.options.getString('background');
+    const color = i.options.getString('color');
+    const key = keyOf(i.guild, i.user);
+    if (background === 'reset') delete data.banners[key];
+    else if (background || color) data.banners[key] = { ...data.banners[key], ...(background ? { background } : {}), ...(color ? { color } : {}) };
+    if (background || color) saveData();
+    await i.deferReply({ flags: EPHEMERAL });
+    const file = await rankBanner(i.guild, i.user, i.member.displayName);
+    return i.editReply({ content: background || color ? t('Banner salvo. É assim que ele aparece no /rank.', 'Banner saved. This is how it looks in /rank.') : t('Este é o seu banner. Para mudar, use as opções background e color do comando.', 'This is your banner. To change it, use the background and color options of this command.'), files: file ? [file] : [] });
   },
   leaderboard: i => showTop(i, t('Ranking de níveis', 'Level leaderboard'), ranking(data.levels, i.guild), x => `${t('nível', 'level')} ${progress(x).level}, ${num(x)} XP`, t('Ninguém ganhou XP ainda.', 'Nobody has earned XP yet.')),
   setlevel: async i => {
@@ -375,7 +470,7 @@ const handlers = {
       if (x.emoji) button.setEmoji(x.emoji);
       return button;
     });
-    return i.reply({ embeds: [embed({ title: t('Loja', 'Shop'), desc: `${items.slice(0, 25).map(x => `${x.emoji ? `${x.emoji} ` : ''}**${x.role.name}**: ${num(x.price)} ${sys.economy.economy_name}`).join('\n')}\n\n${t('Clique para comprar.', 'Click to buy.')}` })], components: inRows(buttons) });
+    return i.reply({ embeds: [embed({ title: t('Loja', 'Shop'), image: sys.economy.economy_image, desc: `${items.slice(0, 25).map(x => `${x.emoji ? `${x.emoji} ` : ''}**${x.role.name}**: ${num(x.price)} ${sys.economy.economy_name}`).join('\n')}\n\n${t('Clique para comprar.', 'Click to buy.')}` })], components: inRows(buttons) });
   },
 
   giveaway: async i => {
@@ -387,7 +482,7 @@ const handlers = {
     const emoji = cfg.giveaway_emoji;
     const minAge = cfg.giveaway_min_account_age;
     const ends = Date.now() + minutes * MINUTE;
-    await i.reply({ embeds: [embed({ title: t('Sorteio', 'Giveaway'), desc: [
+    await i.reply({ embeds: [embed({ title: t('Sorteio', 'Giveaway'), image: cfg.giveaway_image, desc: [
       `**${t('Prêmio', 'Prize')}:** ${prize}`,
       t(`Reaja com ${emoji} para participar`, `React with ${emoji} to enter`),
       `**${t('Termina', 'Ends')}:** <t:${Math.floor(ends / 1000)}:R>`,
@@ -414,7 +509,7 @@ const handlers = {
     const channel = findChannel(i.guild, cfg.tickets_channel) || i.channel;
     const button = new ButtonBuilder().setCustomId('open_ticket').setLabel(cut(cfg.tickets_btn_label, 80)).setStyle(ButtonStyle.Primary);
     if (cfg.tickets_btn_emoji) button.setEmoji(cfg.tickets_btn_emoji);
-    await channel.send({ embeds: [embed({ title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc })], components: [new ActionRowBuilder().addComponents(button)] });
+    await channel.send({ embeds: [embed({ title: cfg.tickets_embed_title, desc: cfg.tickets_embed_desc, image: cfg.tickets_image })], components: [new ActionRowBuilder().addComponents(button)] });
     return i.reply(privately(t(`Painel publicado em ${channel}.`, `Panel posted in ${channel}.`)));
   },
 
@@ -435,7 +530,7 @@ const handlers = {
     }
     const note = skipped.length ? `\n${t('Ficaram de fora:', 'Left out:')}\n${skipped.join('\n')}` : '';
     if (!buttons.length) return i.reply(privately(cut(t('Nenhum cargo da lista pode ser usado.', 'None of the roles in the list can be used.') + note, 2000)));
-    await channel.send({ embeds: [embed({ title: cfg.roles_title, desc: cfg.roles_desc })], components: inRows(buttons.slice(0, 25).map(b => b.button)) });
+    await channel.send({ embeds: [embed({ title: cfg.roles_title, desc: cfg.roles_desc, image: cfg.roles_image })], components: inRows(buttons.slice(0, 25).map(b => b.button)) });
     return i.reply(privately(cut(t(`Painel publicado em ${channel}.`, `Panel posted in ${channel}.`) + note, 2000)));
   },
 
@@ -448,7 +543,7 @@ const handlers = {
     if (problem) return i.reply(privately(`${cfg.verify_role}: ${problem}`));
     const button = new ButtonBuilder().setCustomId('verify').setLabel(cut(cfg.verify_btn_label, 80)).setStyle(ButtonStyle.Success);
     if (cfg.verify_btn_emoji) button.setEmoji(cfg.verify_btn_emoji);
-    await channel.send({ embeds: [embed({ title: cfg.verify_title, desc: cfg.verify_desc })], components: [new ActionRowBuilder().addComponents(button)] });
+    await channel.send({ embeds: [embed({ title: cfg.verify_title, desc: cfg.verify_desc, image: cfg.verify_image })], components: [new ActionRowBuilder().addComponents(button)] });
     return i.reply(privately(t(`Painel publicado em ${channel}. Para esconder o resto do servidor, deixe os outros canais visíveis só para o cargo ${role.name}.`, `Panel posted in ${channel}. To hide the rest of the server, make the other channels visible only to the ${role.name} role.`)));
   },
 };
@@ -529,8 +624,10 @@ async function giveXp(msg) {
   if (level === progress(before).level) return;
   await updateLevelRoles(msg.member, level, false);
   const text = { content: cut(fill(cfg.levels_msg, msg.member).replaceAll('{level}', () => level), 2000), allowedMentions: { users: [msg.author.id] } };
-  if (cfg.levels_where === 'here' && text.content) await msg.channel.send(text);
-  if (cfg.levels_where === 'channel' && text.content) await sendTo(msg.guild, cfg.levels_channel, text);
+  const file = cfg.levels_where === 'off' ? null : await drawBanner('levels', msg.guild, msg.author, msg.member.displayName, { look: lookOf(msg.guild, msg.author), top: t('Subiu de nível', 'Level up'), bottom: `${t('Nível', 'Level')} ${level}` });
+  if (file) text.files = [file];
+  if (cfg.levels_where === 'here' && (text.content || file)) await msg.channel.send(text);
+  if (cfg.levels_where === 'channel' && (text.content || file)) await sendTo(msg.guild, cfg.levels_channel, text);
 }
 if (sys.levels) setInterval(() => { for (const [key, time] of lastXp) if (Date.now() - time > sys.levels.levels_cooldown * 1000) lastXp.delete(key); }, 5 * MINUTE).unref();
 
@@ -895,17 +992,19 @@ client.on(Events.MessageCreate, async msg => {
 });
 
 // ── Entrada e saída de membros ──
-function memberCard(kind, member) {
+async function memberCard(kind, member) {
   const cfg = sys[kind];
   const text = fill(cfg[`${kind}_msg`], member);
-  const image = cfg[`${kind}_image`];
-  if (!cfg[`${kind}_embed`]) return { content: cut(text, 2000), ...(image ? { embeds: [embed({ image })] } : {}) };
-  return { embeds: [embed({ title: fill(cfg[`${kind}_embed_title`], member), desc: text, color: cfg[`${kind}_embed_color`], image, thumbnail: member.user.displayAvatarURL() })] };
+  const file = await drawBanner(kind, member.guild, member.user, member.displayName);
+  const image = file ? 'attachment://banner.png' : cfg[`${kind}_image`];
+  const files = file ? { files: [file] } : {};
+  if (!cfg[`${kind}_embed`]) return { content: cut(text, 2000), ...(image && !file ? { embeds: [embed({ image })] } : {}), ...files };
+  return { embeds: [embed({ title: fill(cfg[`${kind}_embed_title`], member), desc: text, color: cfg[`${kind}_embed_color`], image, thumbnail: file ? '' : member.user.displayAvatarURL() })], ...files };
 }
 
 client.on(Events.GuildMemberAdd, async member => {
   if (sys.welcome) {
-    const card = memberCard('welcome', member);
+    const card = await memberCard('welcome', member);
     if (sys.welcome.welcome_dm) await member.send(card).catch(() => {});
     else await sendTo(member.guild, sys.welcome.welcome_channel, card);
   }
@@ -918,7 +1017,7 @@ client.on(Events.GuildMemberAdd, async member => {
 });
 
 client.on(Events.GuildMemberRemove, async member => {
-  if (sys.goodbye) await sendTo(member.guild, sys.goodbye.goodbye_channel, memberCard('goodbye', member));
+  if (sys.goodbye) await sendTo(member.guild, sys.goodbye.goodbye_channel, await memberCard('goodbye', member));
   if (sys.logs && sys.logs.logs_leaves) await sendTo(member.guild, sys.logs.logs_channel, { embeds: [embed({ title: t('Saiu do servidor', 'Member left'), desc: member.user.username })] });
 });
 
