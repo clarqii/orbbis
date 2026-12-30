@@ -74,7 +74,7 @@ const Site = (() => {
       .replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>').replace(/__([\s\S]+?)__/g, '<u>$1</u>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
       .replace(/~~([\s\S]+?)~~/g, '<s>$1</s>').replace(/\|\|([\s\S]+?)\|\|/g, '<span class="mention">$1</span>')
       .replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>')
-      .replace(/\{user\}/g, `<span class="mention">@${s.user}</span>`).replace(/\{username\}/g, s.user)
+      .replace(/\{@([\p{L}\p{N}_.-]+)\}/gu, '<span class="mention">@$1</span>').replace(/\{user\}/g, `<span class="mention">@${s.user}</span>`).replace(/\{username\}/g, s.user)
       .replace(/\{server\}/g, s.server).replace(/\{membercount\}/g, s.count);
   }
   // O mesmo desenho que o bot faz (banner.js), com uma pessoa de exemplo
@@ -92,11 +92,28 @@ const Site = (() => {
     const url = u => (OrbbisCore.isUrl(u) ? esc(u) : '');
     return `<div class="emb" style="--c:${/^#[0-9a-f]{6}$/i.test(color) ? color : '#7c3aed'}">${url(thumb) ? `<div><img class="thumb" src="${url(thumb)}" alt="">` : '<div>'}${title ? `<b class="t">${format(title)}</b>` : ''}${desc ? `<div class="txt">${format(desc)}</div>` : ''}</div>${art ? `<div class="art">${art}</div>` : url(image) ? `<img class="full" src="${url(image)}" alt="">` : ''}${footer ? `<small>${esc(footer)}</small>` : ''}</div>`;
   }
-  // bot: { name, avatar } | m: { person, text, gone, used, embed, buttons, reacts }
+  // bot: { name, avatar } | m: { person, text, gone, used, embed, buttons, reacts, only }
   function message(bot, m) {
     const s = sample();
     const avatar = m.person ? `<span class="av person">${s.user[0]}</span>` : `<span class="av">${bot.avatar ? `<img src="${esc(bot.avatar)}" alt="">` : icon('robot')}</span>`;
-    return `<div class="msg">${avatar}<div>${m.used ? `<div class="used">${s.user} ${t('usou', 'used')} <b>${esc(m.used)}</b></div>` : ''}<div class="who">${m.person ? s.user : `${esc(bot.name || t('Meu bot', 'My bot'))} <i>APP</i>`} <time>21:04</time></div>${m.text ? `<div class="txt${m.gone ? ' gone' : ''}">${format(m.text)}</div>` : ''}${m.embed ? embedHtml(m.embed) : ''}${m.art ? `<div class="art">${m.art}</div>` : ''}${(m.buttons || []).map(b => `<span class="dbtn" data-press="${esc(b.id)}">${esc(b.text)}</span>`).join('')}${(m.reacts || []).map(r => `<span class="react">${esc(r)}</span>`).join('')}</div></div>`;
+    return `<div class="msg">${avatar}<div>${m.used ? `<div class="used">${s.user} ${t('usou', 'used')} <b>${esc(m.used)}</b></div>` : ''}<div class="who">${m.person ? s.user : `${esc(bot.name || t('Meu bot', 'My bot'))} <i>APP</i>`} <time>21:04</time></div>${m.text ? `<div class="txt${m.gone ? ' gone' : ''}">${format(m.text)}</div>` : ''}${m.embed ? embedHtml(m.embed) : ''}${m.art ? `<div class="art">${m.art}</div>` : ''}${(m.buttons || []).map(b => `<span class="dbtn" data-press="${esc(b.id)}">${esc(b.text)}</span>`).join('')}${(m.reacts || []).map(r => `<span class="react">${esc(r)}</span>`).join('')}${m.only ? `<div class="only">${t('Só você pode ver esta mensagem', 'Only you can see this message')}</div>` : ''}</div></div>`;
+  }
+
+  // Resposta de um comando criado no editor. values traz o que a pessoa preencheu; o resto usa um exemplo
+  const SAMPLES = { user: () => 'rafa', text: () => t('texto de exemplo', 'sample text'), number: () => '7' };
+  function commandReply(c, values = {}, n = 0) {
+    const all = [c.content, ...c.replies].filter(x => x.trim());
+    const put = (text, plain) => String(text || '').replace(/\{([\p{L}\p{N}_-]{1,32})\}/gu, (all, key) => {
+      const o = c.options.find(x => x.name === key);
+      if (!o) return plain && key === 'user' ? '{username}' : all;
+      const v = values[key] ?? SAMPLES[o.kind]();
+      return o.kind === 'user' && !plain ? `{@${v}}` : v;
+    });
+    const text = put(all[n % all.length]);
+    const buttons = c.buttons.filter(b => b.label.trim() || b.emoji.trim()).map(b => ({ id: b.kind === 'link' ? `open:${b.value}` : `give:${b.value}`, text: `${b.emoji} ${b.label}${b.kind === 'link' ? ' ↗' : ''}`.trim() }));
+    const reply = { buttons, only: c.hidden && c.prefix === '/' };
+    if (!c.embed_title && !c.embed_footer && !c.image_url) return { ...reply, text: text || '…' };
+    return { ...reply, embed: { title: put(c.embed_title, true), desc: text, color: c.embed_color, footer: put(c.embed_footer, true), [c.img_pos === 'thumbnail' ? 'thumb' : 'image']: c.image_url } };
   }
 
   const num = n => n.toLocaleString(t('pt-BR', 'en-US'));
@@ -139,5 +156,5 @@ const Site = (() => {
     }
   }
 
-  return { t, esc, icon, store, message, systemDemo, levelUpArt, rankArt, shopMessage, num, coins, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
+  return { t, esc, icon, store, message, commandReply, systemDemo, levelUpArt, rankArt, shopMessage, num, coins, setLang, onLang: fn => listeners.push(fn), get lang() { return lang; } };
 })();

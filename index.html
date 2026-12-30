@@ -204,7 +204,7 @@
     box: document.querySelector('.try .dc'),
     base: baseChat,
     chips: () => [commandName(), ...(tab === 'automod' ? ['discord.gg/' + t('outro-servidor', 'another-server')] : ['/ping', '/poll'])],
-    project: () => ({ bot: bot(), commands: [{ ...command, name: commandName().slice(1) }], systems: { info: true, polls: true, giveaway: true, moderation: true, tickets: true, automod: tab === 'automod' }, systemsConfig: config }),
+    project: () => ({ bot: bot(), commands: [C.cleanCommand({ ...command, name: commandName().slice(1) })], systems: { info: true, polls: true, giveaway: true, moderation: true, tickets: true, automod: tab === 'automod' }, systemsConfig: config }),
     onDraw(state) {
       const channel = label(TABS[tab].channel);
       const channels = [t('avisos', 'news'), t('entrada', 'arrivals'), t('geral', 'general'), t('sorteios', 'giveaways'), t('suporte', 'support'), ...(state.ticket ? ['ticket-0001'] : [])];

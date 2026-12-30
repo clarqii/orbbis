@@ -266,6 +266,40 @@ const OrbbisCore = (() => {
     }
   }
 
+  // ── Comandos criados pela pessoa ──
+  const OPTION_KINDS = { user: ['Pessoa', 'Member'], text: ['Texto', 'Text'], number: ['Número', 'Number'] };
+  const BUTTON_KINDS = { link: ['Abre um link', 'Opens a link'], role: ['Dá um cargo', 'Gives a role'] };
+  const OWN_WORDS = ['user', 'username', 'server', 'membercount'];
+  const MAX = { options: 5, buttons: 5, replies: 20, cooldown: 86400 };
+  const listOf = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object');
+  function cleanCommand(c) {
+    return {
+      prefix: PREFIXES.includes(c.prefix) ? c.prefix : '/',
+      name: cleanCommandName(c.name),
+      description: str(c.description, 100),
+      content: str(c.content, 2000),
+      replies: (Array.isArray(c.replies) ? c.replies : []).filter(x => typeof x === 'string').slice(0, MAX.replies).map(x => x.slice(0, 2000)),
+      options: listOf(c.options).slice(0, MAX.options).map(o => ({ name: cleanCommandName(o.name), kind: Object.hasOwn(OPTION_KINDS, o.kind) ? o.kind : 'user', required: o.required !== false })),
+      buttons: listOf(c.buttons).slice(0, MAX.buttons).map(b => ({ emoji: str(b.emoji, 60), label: str(b.label, 80), kind: Object.hasOwn(BUTTON_KINDS, b.kind) ? b.kind : 'link', value: str(b.value, 500).trim() })),
+      role: str(c.role, 100),
+      cooldown: Math.min(Math.max(Math.round(Number(c.cooldown)) || 0, 0), MAX.cooldown),
+      hidden: Boolean(c.hidden),
+      image_url: isUrl(c.image_url) ? c.image_url : '',
+      img_pos: c.img_pos === 'thumbnail' ? 'thumbnail' : 'below',
+      embed_title: str(c.embed_title, 256),
+      embed_color: isColor(c.embed_color) ? c.embed_color : '#7c3aed',
+      embed_footer: str(c.embed_footer, 2000),
+    };
+  }
+  // Exemplos para começar: cada um mostra uma das novidades
+  const EXAMPLES = {
+    hug: { name: ['abracar', 'hug'], label: ['Abraçar alguém', 'Hug someone'], description: ['Dá um abraço em alguém', 'Hug someone'], options: [[{ name: 'pessoa', kind: 'user' }], [{ name: 'member', kind: 'user' }]], content: ['{user} deu um abraço bem apertado em {pessoa}! 🤗', '{user} gave {member} a big hug! 🤗'], replies: [['{user} abraçou {pessoa} e não quer mais soltar.', '{pessoa} ganhou um abraço surpresa de {user}!'], ['{user} hugged {member} and will not let go.', '{member} got a surprise hug from {user}!']], cooldown: 5 },
+    ball: { name: ['bola8', '8ball'], label: ['Bola mágica', 'Magic 8 ball'], description: ['Faça uma pergunta de sim ou não', 'Ask a yes or no question'], options: [[{ name: 'pergunta', kind: 'text' }], [{ name: 'question', kind: 'text' }]], content: ['> {pergunta}\n🎱 Com certeza.', '> {question}\n🎱 Definitely.'], replies: [['> {pergunta}\n🎱 Melhor não contar com isso.', '> {pergunta}\n🎱 Pergunte de novo mais tarde.', '> {pergunta}\n🎱 Tudo indica que sim.', '> {pergunta}\n🎱 Nem pensar.'], ['> {question}\n🎱 Do not count on it.', '> {question}\n🎱 Ask again later.', '> {question}\n🎱 All signs point to yes.', '> {question}\n🎱 No way.']] },
+    links: { name: ['redes', 'links'], label: ['Links com botões', 'Links with buttons'], description: ['Onde nos encontrar', 'Where to find us'], embed_title: ['Onde nos encontrar', 'Find us here'], content: ['Clique para abrir. Tem novidade toda semana!', 'Click to open. There is something new every week!'], buttons: [[{ emoji: '📺', label: 'YouTube', kind: 'link', value: 'https://youtube.com' }, { emoji: '📷', label: 'Instagram', kind: 'link', value: 'https://instagram.com' }], [{ emoji: '📺', label: 'YouTube', kind: 'link', value: 'https://youtube.com' }, { emoji: '📷', label: 'Instagram', kind: 'link', value: 'https://instagram.com' }]] },
+    dice: { name: ['moeda', 'coinflip'], label: ['Cara ou coroa', 'Heads or tails'], description: ['Joga uma moeda', 'Flip a coin'], content: ['🪙 Deu **cara**!', '🪙 It is **heads**!'], replies: [['🪙 Deu **coroa**!'], ['🪙 It is **tails**!']] },
+  };
+  const exampleCommand = (id, lang) => cleanCommand(Object.fromEntries(Object.entries(EXAMPLES[id]).map(([k, v]) => [k, clone(pick(v, lang))])));
+
   // Aceita projetos novos e também os orbbis.json da versão antiga
   function readProject(raw, lang) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid project');
@@ -278,17 +312,7 @@ const OrbbisCore = (() => {
     project.bot.prefix = PREFIXES.includes(bot.prefix) ? bot.prefix : '/';
     project.bot.statusType = Object.hasOwn(STATUS_TYPES, bot.statusType) ? bot.statusType : 'Playing';
     project.bot.statusText = str(bot.statusText, 128);
-    project.commands = (Array.isArray(raw.commands) ? raw.commands : []).filter(c => c && typeof c === 'object').map(c => ({
-      prefix: PREFIXES.includes(c.prefix) ? c.prefix : '/',
-      name: cleanCommandName(c.name),
-      description: str(c.description, 100),
-      content: str(c.content, 2000),
-      image_url: isUrl(c.image_url) ? c.image_url : '',
-      img_pos: c.img_pos === 'thumbnail' ? 'thumbnail' : 'below',
-      embed_title: str(c.embed_title, 256),
-      embed_color: isColor(c.embed_color) ? c.embed_color : '#7c3aed',
-      embed_footer: str(c.embed_footer, 2000),
-    }));
+    project.commands = listOf(raw.commands).map(cleanCommand);
     for (const [id, system] of Object.entries(SYSTEMS)) {
       if (raw.systems && id in raw.systems) project.systems[id] = Boolean(raw.systems[id]);
       const saved = { ...(raw.systemsConfig?.[id] || {}) };
@@ -369,7 +393,7 @@ const OrbbisCore = (() => {
     const config = {};
     for (const [id, system] of Object.entries(SYSTEMS)) for (const f of system.fields) if (differs(project.systemsConfig[id][f.id], blank.systemsConfig[id][f.id])) (config[id] ??= {})[f.id] = project.systemsConfig[id][f.id];
     const { name, prefix, statusType, statusText } = project.bot;
-    return { lang, bot: { name, prefix, statusType, statusText }, systems: activeSystems(project), config, commands: project.commands.map(c => Object.fromEntries(Object.entries(c).filter(([k, v]) => v && !(k === 'img_pos' && v === 'below')))) };
+    return { lang, bot: { name, prefix, statusType, statusText }, systems: activeSystems(project), config, commands: project.commands.map(c => Object.fromEntries(Object.entries(c).filter(([k, v]) => v && !(Array.isArray(v) && !v.length) && !(k === 'img_pos' && v === 'below')))) };
   }
   function unpackProject(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.systems) || !Array.isArray(data.commands)) throw new Error('invalid link');
@@ -399,8 +423,24 @@ const OrbbisCore = (() => {
     if (project.commands.some((c, i) => i !== index && c.prefix === command.prefix && c.name === command.name)) return say(`Já existe um comando ${label}.`, `There is already a ${label} command.`);
     if (command.prefix === '/' && systemCommands(project).includes(command.name)) return say(`${label} já é usado por um sistema ligado. Escolha outro nome.`, `${label} is already used by a system that is on. Pick another name.`);
     if (!command.content.trim() && !command.embed_title.trim() && !command.image_url) return say(`Escreva o que ${label} deve responder.`, `Write what ${label} should reply.`);
+    const names = new Set();
+    for (const o of command.options) {
+      if (!o.name) return say(`Dê um nome a cada campo de ${label}.`, `Name every field of ${label}.`);
+      if (!/^[\p{L}\p{N}_-]+$/u.test(o.name)) return say(`"${o.name}": use só letras, números, - e _ no nome do campo.`, `"${o.name}": use only letters, numbers, - and _ in the field name.`);
+      if (OWN_WORDS.includes(o.name)) return say(`O campo não pode se chamar "${o.name}", porque {${o.name}} já existe.`, `A field cannot be called "${o.name}", because {${o.name}} already exists.`);
+      if (names.has(o.name)) return say(`${label} tem dois campos chamados "${o.name}".`, `${label} has two fields called "${o.name}".`);
+      names.add(o.name);
+    }
+    for (const b of command.buttons.filter(isFilled)) {
+      const name = b.label.trim() || b.emoji.trim();
+      if (!name) return say(`Escreva o texto de cada botão de ${label}.`, `Write the text of every button of ${label}.`);
+      if (b.emoji.trim() && !isEmoji(b.emoji.trim())) return say(`Botão "${name}": "${b.emoji}" não é um emoji.`, `Button "${name}": "${b.emoji}" is not an emoji.`);
+      if (b.kind === 'link' && !isUrl(b.value)) return say(`Botão "${name}": o link precisa começar com https://`, `Button "${name}": the link must start with https://`);
+      if (b.kind === 'role' && !b.value) return say(`Botão "${name}": diga qual cargo ele dá.`, `Button "${name}": choose the role it gives.`);
+    }
     return null;
   }
+  const isFilled = b => Boolean(b.label.trim() || b.emoji.trim() || b.value.trim());
 
   function findProblems(project, token, lang) {
     const say = (p, e) => pick([p, e], lang);
@@ -476,7 +516,7 @@ const OrbbisCore = (() => {
     if (on.moderation) add('messages', 'kick', 'ban', 'timeout');
     if (on.automod) { add('messages'); const a = project.systemsConfig.automod.automod_action; if (Object.hasOwn(PERMISSIONS, a)) add(a); }
     const listsRoles = (id, field) => on[id] && project.systemsConfig[id][field].some(x => x.role.trim());
-    if (on.autorole || on.roles || on.verify || listsRoles('levels', 'levels_rewards') || listsRoles('economy', 'economy_shop')) add('roles');
+    if (project.commands.some(c => c.buttons.some(b => b.kind === 'role' && b.value)) || on.autorole || on.roles || on.verify || listsRoles('levels', 'levels_rewards') || listsRoles('economy', 'economy_shop')) add('roles');
     if (on.tickets) add('channels');
     const keys = Object.keys(PERMISSIONS).filter(k => needed.has(k));
     return { keys, value: keys.reduce((sum, k) => sum | (1n << PERMISSIONS[k][0]), 0n).toString() };
@@ -508,7 +548,9 @@ const OrbbisCore = (() => {
     if (systems.levels) systems.levels.levels_rewards = systems.levels.levels_rewards.map(x => ({ level: Number(x.level), role: x.role.trim() })).filter(x => x.level && x.role).sort((a, b) => a.level - b.level);
     if (systems.economy) Object.assign(systems.economy, { economy_name: systems.economy.economy_name.trim(), economy_emoji: systems.economy.economy_emoji.trim(), economy_shop: systems.economy.economy_shop.map(x => ({ emoji: x.emoji.trim(), role: x.role.trim(), price: Number(x.price) })).filter(x => x.role && x.price) });
     if (systems.verify) systems.verify.verify_btn_emoji = systems.verify.verify_btn_emoji.trim();
-    return { name: project.bot.name || 'Bot', lang: lang === 'pt' ? 'pt' : 'en', accent: '#7c3aed', statusType: project.bot.statusType, statusText: project.bot.statusText.trim(), commands: clone(project.commands), systems };
+    return { name: project.bot.name || 'Bot', lang: lang === 'pt' ? 'pt' : 'en', accent: '#7c3aed', statusType: project.bot.statusType, statusText: project.bot.statusText.trim(), systems,
+      // O Discord exige os campos obrigatórios antes dos outros
+      commands: clone(project.commands).map(c => ({ ...c, replies: c.replies.filter(x => x.trim()), options: [...c.options].sort((a, b) => b.required - a.required), buttons: c.buttons.filter(isFilled).map(b => ({ ...b, emoji: b.emoji.trim(), label: b.label.trim() })), role: c.role.trim() })) };
   }
 
   function botReadme(project, lang) {
@@ -605,6 +647,6 @@ const OrbbisCore = (() => {
     return out;
   }
 
-  return { TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, usesBanner, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
+  return { cleanCommand, EXAMPLES, exampleCommand, OPTION_KINDS, BUTTON_KINDS, MAX, TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, usesBanner, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
 })();
 if (typeof module !== 'undefined') module.exports = OrbbisCore;

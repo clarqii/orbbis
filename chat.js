@@ -1,14 +1,42 @@
 // Chat de teste da página inicial e do editor. Segue as mesmas regras de bot-runtime.js, sem ligar o bot.
 const Chat = (() => {
-  const { t, esc, message, systemDemo, levelUpArt, rankArt, shopMessage, num, coins } = Site;
+  const { t, esc, message, commandReply, systemDemo, levelUpArt, rankArt, shopMessage, num, coins } = Site;
   const C = OrbbisCore;
   const WHO = 'rafa'; // membro de mentira que recebe as punições
   const name = system => C.pick(C.SYSTEMS[system].name, Site.lang);
   const tip = html => `<p class="tip">${html}</p>`;
 
-  function replyOf(c) {
-    if (!c.embed_title && !c.embed_footer && !c.image_url) return { text: c.content || '…' };
-    return { embed: { title: c.embed_title, desc: c.content, color: c.embed_color, footer: c.embed_footer, [c.img_pos === 'thumbnail' ? 'thumb' : 'image']: c.image_url } };
+  // O que a pessoa escreveu depois do comando, na ordem dos campos
+  function readValues(c, text) {
+    const words = text.split(/\s+/).slice(1);
+    const values = {};
+    c.options.forEach((o, n) => {
+      if (!words.length) return;
+      if (o.kind === 'number' && !Number.isFinite(Number(words[0].replace(',', '.')))) return;
+      values[o.name] = o.kind === 'text' && n === c.options.length - 1 ? words.splice(0).join(' ') : words.shift().replace(/^@/, '');
+    });
+    return values;
+  }
+  function ownReply(c, text, state, bot) {
+    const label = c.prefix + c.name;
+    const used = c.prefix === '/' ? label : undefined;
+    const values = readValues(c, text);
+    const missing = c.options.filter(o => o.required && values[o.name] === undefined);
+    if (missing.length && c.prefix !== '/') return message(bot, { text: `${t('Use assim', 'Use it like this')}: \`${label} ${c.options.map(o => `${o.kind === 'user' ? '@' : ''}${o.name}${o.required ? '' : '?'}`).join(' ')}\`` });
+    const now = Date.now();
+    const left = Math.ceil(((state.rest[label] || 0) - now) / 1000);
+    if (left > 0) return message(bot, { used, only: Boolean(used), text: t(`Calma! Você pode usar de novo em ${left} ${left === 1 ? 'segundo' : 'segundos'}.`, `Slow down! You can use it again in ${left} ${left === 1 ? 'second' : 'seconds'}.`) });
+    if (c.cooldown) state.rest[label] = now + c.cooldown * 1000;
+    // Não repete a mesma resposta duas vezes seguidas, para dar para ver o sorteio
+    const total = [c.content, ...c.replies].filter(x => x.trim()).length;
+    let n = Math.floor(Math.random() * total);
+    if (total > 1 && n === state.lastPick[label]) n = (n + 1) % total;
+    state.lastPick[label] = n;
+    const notes = [
+      missing.length && t(`No Discord, um menu pede: <b>${missing.map(o => esc(o.name)).join(', ')}</b>. Aqui, escreva depois do comando.`, `On Discord, a menu asks for: <b>${missing.map(o => esc(o.name)).join(', ')}</b>. Here, type it after the command.`),
+      c.role.trim() && t(`No servidor, só quem tem o cargo <b>${esc(c.role)}</b> consegue usar.`, `In the server, only members with the <b>${esc(c.role)}</b> role can use it.`),
+    ].filter(Boolean);
+    return message(bot, { used, ...commandReply(c, values, n) }) + notes.map(tip).join('');
   }
   function breaksRules(cfg, typed) {
     const letter = '[\\p{L}\\p{N}]';
@@ -121,7 +149,7 @@ const Chat = (() => {
     const first = typed.split(/\s+/)[0];
     const person = message(bot, { person: true, text });
     const own = project.commands.find(c => c.name && first === (c.prefix + c.name).toLowerCase());
-    if (own?.prefix === '/') return message(bot, { used: first, ...replyOf(own) });
+    if (own?.prefix === '/') return ownReply(own, text, state, bot);
     const available = C.systemCommands(project);
     const slash = first.startsWith('/') ? first.slice(1) : '';
     if (available.includes(slash)) return systemReply(slash, project, state);
@@ -132,7 +160,7 @@ const Chat = (() => {
     }
     const xp = systems.levels && !slash ? gainXp(cfg.levels, state) : '';
     const level = xp ? (xp.up && (xp.up.text || xp.up.art) ? message(bot, xp.up) : '') + tip(xp.tip) : '';
-    if (own) return person + level + message(bot, replyOf(own));
+    if (own) return person + level + ownReply(own, text, state, bot);
     const off = Object.keys(C.SYSTEMS).find(id => C.SYSTEMS[id].commands.includes(slash));
     if (off) return person + tip(systems[off] ? t(`<b>/${slash}</b> está desligado nas opções de ${name(off)}.`, `<b>/${slash}</b> is turned off in the ${name(off)} options.`) : t(`<b>/${slash}</b> é do sistema ${name(off)}, que está desligado.`, `<b>/${slash}</b> belongs to ${name(off)}, which is off.`));
     if (level) return person + level;
@@ -142,7 +170,7 @@ const Chat = (() => {
   function suggestions(project) {
     const available = C.systemCommands(project);
     return [
-      ...project.commands.filter(c => c.name).slice(-3).map(c => c.prefix + c.name),
+      ...project.commands.filter(c => c.name).slice(-3).map(c => [c.prefix + c.name, ...c.options.filter(o => o.required).map(o => ({ user: '@rafa', text: t('vai chover', 'rain today'), number: '7' })[o.kind])].join(' ')),
       ...['tickets', 'roles', 'verify', 'rank', 'banner', 'daily', 'shop', 'giveaway', 'poll', 'warn', 'ping', 'serverinfo'].filter(c => available.includes(c)).map(c => `/${c}`),
       ...(project.systems.automod && project.systemsConfig.automod.automod_anti_invite ? [`discord.gg/${t('outro-servidor', 'another-server')}`] : []),
     ].slice(0, 7);
@@ -153,7 +181,7 @@ const Chat = (() => {
     const [log, tries, form] = ['.log', '.tryit', '.say'].map(s => box.querySelector(s));
     const input = form.querySelector('input');
     let talk = [];
-    const fresh = () => ({ warns: 0, mine: 0, xp: 0, coins: null, daily: false, ticket: false, roles: new Set(), verified: false });
+    const fresh = () => ({ warns: 0, mine: 0, xp: 0, coins: null, daily: false, ticket: false, roles: new Set(), verified: false, rest: {}, lastPick: {}, given: new Set() });
     let state = fresh();
     function refresh() {
       tries.innerHTML = chips(project()).map(x => `<button type="button" data-say="${esc(x)}">${esc(x)}</button>`).join('');
@@ -208,6 +236,8 @@ const Chat = (() => {
       const { bot, systemsConfig: { tickets } } = project();
       const press = e.target.closest('[data-press]')?.dataset.press || '';
       const answer = e.target.closest('[data-answer]')?.dataset.answer;
+      if (press.startsWith('open:')) return add(tip(t(`No Discord, este botão abre <b>${esc(press.slice(5))}</b>.`, `On Discord, this button opens <b>${esc(press.slice(5))}</b>.`)));
+      if (press.startsWith('give:')) { const role = press.slice(5), had = state.given.delete(role); if (!had) state.given.add(role); return add(message(bot, { only: true, text: had ? t(`Cargo **${role}** retirado.`, `Role **${role}** removed.`) : t(`Cargo **${role}** adicionado.`, `Role **${role}** added.`) })); }
       if (press.startsWith('role:')) return pressRole(press.slice(5));
       if (press.startsWith('buy')) return pressShop(press);
       if (press === 'verify' || answer) return pressVerify(answer);

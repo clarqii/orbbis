@@ -183,14 +183,52 @@
   }
 
   // ── 2. Comandos ──
-  const blankCommand = () => ({ prefix: project.bot.prefix, name: '', description: '', content: '', image_url: '', img_pos: 'below', embed_title: '', embed_color: '#7c3aed', embed_footer: '' });
+  const blankCommand = () => C.cleanCommand({ prefix: project.bot.prefix });
   function drawCommands() {
     if (draft) return drawCommandForm();
     const list = project.commands.map((c, i) => {
       const problem = C.commandProblem(project, c, i, Site.lang);
       return `<li class="k k-command">${icon('command')}<div class="grow"><code>${esc(c.prefix + c.name)}</code><p>${problem ? `<span class="err-text">${esc(problem)}</span>` : esc(c.description || c.content || c.embed_title).slice(0, 160)}</p></div><button class="btn small quiet" type="button" data-act="edit-cmd" data-i="${i}" aria-label="${t('Editar', 'Edit')} ${esc(c.prefix + c.name)}">${icon('edit')}<span class="hide-s">${t('Editar', 'Edit')}</span></button><button class="x" type="button" data-act="del-cmd" data-i="${i}" aria-label="${t('Apagar', 'Delete')} ${esc(c.prefix + c.name)}">${icon('trash')}</button></li>`;
     }).join('');
-    el('commands').innerHTML = `${list ? `<ul class="cmds">${list}</ul>` : `<div class="empty k k-command">${icon('command')}<b>${t('Nenhum comando ainda', 'No commands yet')}</b>${t('Um bom começo é /regras, com as regras do servidor.', 'A good first one is /rules, with your server rules.')}</div>`}<button class="btn" type="button" data-act="new-cmd">${icon('plus')}${t('Criar comando', 'Create command')}</button>`;
+    el('commands').innerHTML = `${list ? `<ul class="cmds">${list}</ul>` : `<div class="empty k k-command">${icon('command')}<b>${t('Nenhum comando ainda', 'No commands yet')}</b>${t('Um bom começo é /regras, com as regras do servidor.', 'A good first one is /rules, with your server rules.')}</div>`}<button class="btn" type="button" data-act="new-cmd">${icon('plus')}${t('Criar comando', 'Create command')}</button>
+      <h2>${t('Ou comece de um exemplo', 'Or start from an example')}</h2><div class="examples">${Object.entries(C.EXAMPLES).map(([id, x]) => `<button type="button" data-act="example-cmd" data-id="${id}"><b>${label(x.label)}</b><code>/${label(x.name)}</code></button>`).join('')}</div>`;
+  }
+  // Partes que o comando pode ter ou não. Ficam fechadas para o comando simples continuar simples
+  const openParts = new Set();
+  const PART = {
+    options: { blank: () => ({ name: '', kind: 'user', required: true }), add: () => t('Adicionar campo', 'Add field') },
+    replies: { blank: () => '', add: () => t('Adicionar resposta', 'Add reply') },
+    buttons: { blank: () => ({ emoji: '', label: '', kind: 'link', value: '' }), add: () => t('Adicionar botão', 'Add button') },
+  };
+  function partRow(id, row, i) {
+    const at = (key, name) => `data-part="${id}" data-i="${i}" ${key ? `data-k="${key}"` : ''} aria-label="${name} ${i + 1}"`;
+    const pickOne = (key, name, list, value) => `<select ${at(key, name)}>${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${label(v)}</option>`).join('')}</select>`;
+    const remove = `<button class="x" type="button" data-act="del-part" data-part="${id}" data-i="${i}" aria-label="${t('Apagar', 'Delete')} ${i + 1}">${icon('trash')}</button>`;
+    if (id === 'replies') return `<div class="cat reply"><textarea ${at('', t('Resposta', 'Reply'))} maxlength="2000" rows="2">${esc(row)}</textarea>${remove}</div>`;
+    if (id === 'options') return `<div class="cat opt"><input ${at('name', t('Nome do campo', 'Field name'))} value="${esc(row.name)}" maxlength="32" placeholder="${t('pessoa', 'member')}" autocapitalize="none" autocomplete="off">${pickOne('kind', t('Tipo do campo', 'Field type'), C.OPTION_KINDS, row.kind)}<label class="check"><input type="checkbox" ${at('required', t('Obrigatório', 'Required'))} ${row.required ? 'checked' : ''}><span>${t('Obrigatório', 'Required')}</span></label>${remove}</div>`;
+    return `<div class="cat btns"><input ${at('emoji', 'Emoji')} value="${esc(row.emoji)}" maxlength="60" placeholder="🔗"><input ${at('label', t('Texto do botão', 'Button text'))} value="${esc(row.label)}" maxlength="80" placeholder="${t('Texto do botão', 'Button text')}">${pickOne('kind', t('O que o botão faz', 'What the button does'), C.BUTTON_KINDS, row.kind)}<input ${at('value', row.kind === 'link' ? 'Link' : t('Cargo', 'Role'))} value="${esc(row.value)}" maxlength="500" placeholder="${row.kind === 'link' ? 'https://' : t('Cargo no servidor', 'Role in the server')}" ${row.kind === 'link' ? 'inputmode="url"' : ''}>${remove}</div>`;
+  }
+  function partHtml(id, title, hint, body, count) {
+    return `<details class="part-box" data-box="${id}" ${openParts.has(id) ? 'open' : ''}><summary><span>${title}</span>${count ? `<i>${count}</i>` : ''}</summary><p class="hint">${hint}</p>${body}</details>`;
+  }
+  const listHtml = (id, c) => `<div class="field">${c[id].map((row, i) => partRow(id, row, i)).join('')}${c[id].length < C.MAX[id] ? `<button class="btn small quiet" type="button" data-act="add-part" data-part="${id}">${icon('plus')}${PART[id].add()}</button>` : ''}</div>`;
+  // Ao abrir um comando pronto, mostra as partes que ele usa
+  function openFilled() {
+    openParts.clear();
+    for (const id of ['options', 'replies', 'buttons']) if (draft.data[id].length) openParts.add(id);
+    if (draft.data.role || draft.data.cooldown || draft.data.hidden) openParts.add('rules');
+  }
+  function extrasHtml(c) {
+    const slash = c.prefix === '/';
+    const rules = [c.cooldown, c.role.trim(), slash && c.hidden].filter(Boolean).length;
+    const first = esc(c.options[0]?.name || t('pessoa', 'member'));
+    return partHtml('options', t('Campos para a pessoa preencher', 'Fields to fill in'), slash ? t(`Como em <b>/${esc(c.name) || 'abracar'} @alguém</b>. Escreva <code>{${first}}</code> na resposta para mostrar o que foi preenchido.`, `As in <b>/${esc(c.name) || 'hug'} @someone</b>. Write <code>{${first}}</code> in the reply to show what was filled in.`) : t(`A pessoa escreve depois do comando, na ordem. Use <code>{${first}}</code> na resposta para mostrar.`, `People type them after the command, in order. Use <code>{${first}}</code> in the reply to show it.`), listHtml('options', c), c.options.length)
+      + partHtml('replies', t('Outras respostas para sortear', 'Other replies to pick from'), t('O bot escolhe uma por vez, entre estas e a resposta principal.', 'The bot picks one each time, from these and the main reply.'), listHtml('replies', c), c.replies.length)
+      + partHtml('buttons', t('Botões', 'Buttons'), t('Ficam embaixo da resposta. Para dar cargo, crie ele no servidor com o mesmo nome. Cargos com permissões de equipe não são entregues.', 'They show under the reply. To give a role, create it in the server with the same name. Roles with staff permissions are not given.'), listHtml('buttons', c), c.buttons.length)
+      + partHtml('rules', t('Quem pode usar e de quanto em quanto tempo', 'Who can use it and how often'), t('Deixe em branco para todos usarem à vontade.', 'Leave blank so everyone can use it freely.'), `
+        <div class="field"><label for="c-cooldown">${t('Segundos de espera para a mesma pessoa usar de novo', 'Seconds before the same person can use it again')}</label><input id="c-cooldown" data-c="cooldown" type="number" inputmode="numeric" min="0" max="${C.MAX.cooldown}" value="${c.cooldown}"></div>
+        <div class="field"><label for="c-role">${t('Só quem tem este cargo (opcional)', 'Only members with this role (optional)')}</label><input id="c-role" data-c="role" value="${esc(c.role)}" maxlength="100" placeholder="VIP"></div>
+        ${slash ? `<div class="field"><label class="switch"><span>${t('Só quem usou vê a resposta', 'Only the person who used it sees the reply')}</span><input type="checkbox" role="switch" id="c-hidden" data-c="hidden" ${c.hidden ? 'checked' : ''}></label></div>` : ''}`, rules);
   }
   function drawCommandForm() {
     const c = draft.data;
@@ -206,6 +244,7 @@
         <div class="field"><label for="c-footer">${t('Rodapé (opcional)', 'Footer (optional)')}</label><input id="c-footer" data-c="embed_footer" value="${esc(c.embed_footer)}" maxlength="200"></div>
         <div class="field"><label for="c-pos">${t('Lugar da imagem', 'Image position')}</label><select id="c-pos" data-c="img_pos"><option value="below" ${c.img_pos === 'below' ? 'selected' : ''}>${t('Grande, abaixo do texto', 'Large, below the text')}</option><option value="thumbnail" ${c.img_pos === 'thumbnail' ? 'selected' : ''}>${t('Pequena, no canto', 'Small, in the corner')}</option></select></div>
       </div>
+      ${extrasHtml(c)}
       <p class="state err" id="cmd-error" role="alert"></p>
       <div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">${icon('check')}${t('Salvar comando', 'Save command')}</button><button class="btn quiet" type="button" data-act="cancel-cmd">${t('Cancelar', 'Cancel')}</button></div>
     </form>`;
@@ -215,6 +254,8 @@
   function saveCommand() {
     if (draftIsBlank()) { draft = null; return true; }
     draft.data.name = C.cleanCommandName(draft.data.name);
+    draft.data.replies = draft.data.replies.filter(x => x.trim());
+    draft.data.buttons = draft.data.buttons.filter(b => b.label.trim() || b.emoji.trim() || b.value.trim());
     if (draft.data.image_url && !C.isUrl(draft.data.image_url)) { el('cmd-error').textContent = t('O link da imagem precisa começar com https://', 'The image link must start with https://'); return false; }
     const problem = C.commandProblem(project, draft.data, draft.index, Site.lang);
     if (problem) { el('cmd-error').textContent = problem; el('cmd-error').scrollIntoView({ block: 'center' }); return false; }
@@ -225,14 +266,28 @@
   }
   el('commands').addEventListener('input', e => {
     if (!draft) return;
+    const { part, i, k } = e.target.dataset;
     const key = e.target.dataset.c || (e.target.id === 'c-image' ? 'image_url' : null);
-    if (!key) return;
-    draft.data[key] = e.target.value;
+    if (part) {
+      const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      if (k) draft.data[part][i][k] = k === 'name' ? C.cleanCommandName(value) : value;
+      else draft.data[part][i] = value;
+    } else if (!key) return;
+    else draft.data[key] = key === 'hidden' ? e.target.checked : key === 'cooldown' ? Math.min(Math.max(Math.round(Number(e.target.value)) || 0, 0), C.MAX.cooldown) : e.target.value;
     el('cmd-error').textContent = '';
     el('embed-options').hidden = !(draft.data.embed_title || draft.data.image_url || draft.data.embed_footer);
     preview();
   });
-  el('commands').addEventListener('change', e => { if (draft && ['c-image', 'c-prefix'].includes(e.target.id)) { drawCommandForm(); el(e.target.id).focus(); } });
+  el('commands').addEventListener('change', e => {
+    if (!draft) return;
+    const { part, i, k } = e.target.dataset;
+    if (['c-image', 'c-prefix'].includes(e.target.id)) { drawCommandForm(); el(e.target.id).focus(); }
+    // O tipo do botão muda o que o campo ao lado pede
+    else if (part === 'buttons' && k === 'kind') { drawCommandForm(); el('commands').querySelector(`[data-part=buttons][data-i="${i}"][data-k=kind]`).focus(); }
+    // O nome do campo fica do jeito que o Discord aceita, e a dica acompanha
+    else if (k === 'name') { e.target.value = draft.data.options[i].name; if (i === '0' && e.target.value) el('commands').querySelector('[data-box=options] .hint code').textContent = `{${e.target.value}}`; }
+  });
+  el('commands').addEventListener('toggle', e => { const id = e.target.dataset?.box; if (id) openParts[e.target.open ? 'add' : 'delete'](id); }, true);
   el('commands').addEventListener('submit', e => { e.preventDefault(); if (saveCommand()) { drawCommands(); preview(); } });
 
   // ── 3. Sistemas ──
@@ -412,9 +467,9 @@
       const c = draft ? draft.data : project.commands.at(-1);
       if (c) {
         const name = c.prefix + (C.cleanCommandName(c.name) || t('comando', 'command'));
-        const card = c.embed_title || c.image_url || c.embed_footer;
-        const reply = card ? { embed: { title: c.embed_title, desc: c.content, color: c.embed_color, footer: c.embed_footer, [c.img_pos === 'thumbnail' ? 'thumb' : 'image']: c.image_url } } : { text: c.content || '...' };
-        html = c.prefix === '/' ? Site.message(bot, { ...reply, used: name }) : Site.message(bot, { person: true, text: name }) + Site.message(bot, reply);
+        const reply = Site.commandReply(c);
+        const typed = [name, ...c.options.filter(o => o.name).map(o => ({ user: '@rafa', text: t('texto', 'text'), number: '7' })[o.kind])].join(' ');
+        html = c.prefix === '/' ? Site.message(bot, { ...reply, used: name }) : Site.message(bot, { person: true, text: typed }) + Site.message(bot, reply);
       }
     }
     if (step === 3) html = Site.systemDemo(shownSystem, project.systemsConfig[shownSystem], bot);
@@ -507,9 +562,12 @@
     'notice-ok': () => notice(''),
     restart: () => { project = C.newProject(Site.lang); draft = null; openSystem = null; downloaded = false; if (token) checkToken(token); notice(''); go(1); save(); },
     model: d => { if (useTemplate(d.id)) go(2); },
-    'new-cmd': () => { draft = { index: -1, data: blankCommand() }; drawCommands(); preview(); el('c-name').focus(); },
-    'edit-cmd': d => { draft = { index: Number(d.i), data: { ...project.commands[d.i] } }; drawCommands(); preview(); el('c-name').focus(); },
+    'new-cmd': () => { draft = { index: -1, data: blankCommand() }; openParts.clear(); drawCommands(); preview(); el('c-name').focus(); },
+    'edit-cmd': d => { draft = { index: Number(d.i), data: structuredClone(project.commands[d.i]) }; openFilled(); drawCommands(); preview(); el('c-name').focus(); },
     'del-cmd': d => { const c = project.commands[d.i]; if (confirm(t(`Apagar o comando ${c.prefix}${c.name}?`, `Delete the ${c.prefix}${c.name} command?`))) { project.commands.splice(d.i, 1); drawCommands(); changed(); } },
+    'example-cmd': d => { draft = { index: -1, data: C.exampleCommand(d.id, Site.lang) }; openFilled(); drawCommands(); preview(); el('c-name').focus(); },
+    'add-part': d => { draft.data[d.part].push(PART[d.part].blank()); openParts.add(d.part); drawCommandForm(); [...el('commands').querySelectorAll(`[data-box=${d.part}] .cat`)].at(-1).querySelector('input, textarea').focus(); preview(); },
+    'del-part': d => { draft.data[d.part].splice(d.i, 1); drawCommandForm(); el('commands').querySelector(`[data-act=add-part][data-part=${d.part}]`)?.focus(); preview(); },
     'cancel-cmd': () => { draft = null; drawCommands(); preview(); },
     'open-sys': d => { openSystem = openSystem === d.id ? null : d.id; shownSystem = d.id; drawSystems(); preview(); el('systems').querySelector(`[data-act=open-sys][data-id=${d.id}]`).focus({ preventScroll: true }); },
     'add-row': d => { const list = project.systemsConfig[d.sys][d.f]; list.push(Object.fromEntries(C.SYSTEMS[d.sys].fields.find(f => f.id === d.f).cols.map(([key, , kind]) => [key, kind && typeof kind === 'object' ? Object.keys(kind)[0] : '']))); shownSystem = d.sys; drawSystems(); changed(); [...document.querySelectorAll(`input[data-f="${d.f}"]`)].at(-1).closest('.cat').querySelector('input:not([data-col=emoji])').focus(); },

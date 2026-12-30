@@ -42,7 +42,7 @@ Escolha o que o bot faz, veja como fica no Discord e baixe pronto para ligar. É
 <tr>
 <td width="33%" valign="top"><img src=".github/readme/icons/polls.svg" width="28" height="28" alt=""><br><b>Enquetes</b><br>Pergunta algo e conta os votos.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/info.svg" width="28" height="28" alt=""><br><b>Informações</b><br>Comandos sobre o servidor e os membros.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Seus comandos</b><br>Com texto, cartão, cor e imagem.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Seus comandos</b><br>Com campos, botões, respostas sorteadas e espera.</td>
 </tr>
 </table>
 

@@ -201,26 +201,97 @@ const privately = content => ({ content, flags: EPHEMERAL });
 const notAllowed = i => i.reply(privately(t('Você não tem permissão para isso.', 'You do not have permission to do that.')));
 const sameEmoji = (reaction, emoji) => reaction.emoji.name === emoji || reaction.emoji.toString() === emoji;
 
-function customReply(command, member) {
-  const text = fill(command.content, member);
-  if (!command.embed_title && !command.embed_footer && !command.image_url) return { content: cut(text, 2000) || '\u2026' };
+// ── Comandos criados no editor ──
+// Troca {user}, {server} e os campos do comando de uma vez só: o que a pessoa digita não vira outra variável
+function fillCommand(text, member, command, values, plain) {
+  const person = u => (plain ? u.globalName || u.username : `<@${u.id}>`);
+  const words = { user: person(member.user), username: member.user.username, server: member.guild.name, membercount: String(member.guild.memberCount) };
+  for (const o of command.options) { const v = values[o.name]; words[o.name] = v === undefined || v === null ? '' : o.kind === 'user' ? person(v) : String(v); }
+  return String(text || '').replace(/\{([\p{L}\p{N}_-]{1,32})\}/gu, (all, key) => (Object.hasOwn(words, key) ? words[key] : all));
+}
+function customReply(command, member, values = {}) {
+  const all = [command.content, ...command.replies].filter(x => x.trim());
+  const text = fillCommand(all[Math.floor(Math.random() * all.length)] || '', member, command, values);
+  const buttons = command.buttons.map(b => {
+    const button = new ButtonBuilder();
+    if (b.label) button.setLabel(cut(b.label, 80));
+    if (b.emoji) button.setEmoji(b.emoji);
+    if (b.kind === 'link') return button.setStyle(ButtonStyle.Link).setURL(b.value);
+    const role = findRole(member.guild, b.value);
+    const problem = roleProblem(member.guild, role);
+    if (problem) { console.warn(`${command.prefix}${command.name}, ${b.value}: ${problem}`); return null; }
+    return button.setStyle(ButtonStyle.Secondary).setCustomId(`role:${role.id}`);
+  }).filter(Boolean);
+  const reply = {
+    ...(buttons.length ? { components: inRows(buttons) } : {}),
+    // Com campos, o texto vem de quem usa: ele pode marcar pessoas, mas não cargos nem @everyone
+    ...(command.options.length ? { allowedMentions: { parse: ['users'] } } : {}),
+  };
+  if (!command.embed_title && !command.embed_footer && !command.image_url) return { content: cut(text, 2000) || '\u2026', ...reply };
   return {
+    ...reply,
     embeds: [embed({
-      title: command.embed_title,
+      title: fillCommand(command.embed_title, member, command, values, true),
       desc: text,
       color: command.embed_color,
-      footer: command.embed_footer,
+      footer: fillCommand(command.embed_footer, member, command, values, true),
       image: command.img_pos === 'thumbnail' ? '' : command.image_url,
       thumbnail: command.img_pos === 'thumbnail' ? command.image_url : '',
     })],
   };
+}
+// Diz por que a pessoa não pode usar o comando agora, ou devolve vazio e começa a contar a espera
+const resting = new Map();
+function refuse(command, member) {
+  if (command.role && !member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+    const role = findRole(member.guild, command.role);
+    if (!role || !member.roles.cache.has(role.id)) return t(`Só quem tem o cargo **${command.role}** pode usar este comando.`, `Only members with the **${command.role}** role can use this command.`);
+  }
+  if (!command.cooldown) return '';
+  const key = `${command.prefix}${command.name}:${keyOf(member.guild, member)}`;
+  const until = resting.get(key) || 0;
+  if (until > Date.now()) return t(`Calma! Você pode usar de novo ${inTime(until)}.`, `Slow down! You can use it again ${inTime(until)}.`);
+  resting.set(key, Date.now() + command.cooldown * 1000);
+  return '';
+}
+if (commands.some(c => c.cooldown)) setInterval(() => { for (const [key, until] of resting) if (until < Date.now()) resting.delete(key); }, 5 * MINUTE).unref();
+async function runSlash(command, i) {
+  const no = refuse(command, i.member);
+  if (no) return i.reply(privately(no));
+  const read = { user: 'getUser', text: 'getString', number: 'getNumber' };
+  const values = Object.fromEntries(command.options.map(o => [o.name, i.options[read[o.kind]](o.name)]));
+  return i.reply({ ...customReply(command, i.member, values), ...(command.hidden ? { flags: EPHEMERAL } : {}) });
+}
+// Com prefixo, os campos vêm escritos na mensagem, na ordem: !abracar @pessoa
+async function runPrefix(command, msg) {
+  const words = msg.content.trim().split(/\s+/).slice(1);
+  const values = {};
+  for (const [n, o] of command.options.entries()) {
+    const word = words[0];
+    if (word === undefined) continue;
+    if (o.kind === 'user') {
+      const id = (word.match(/^<@!?(\d{15,25})>$/) || word.match(/^(\d{15,25})$/) || [])[1];
+      const found = id && await msg.guild.members.fetch(id).catch(() => null);
+      if (found) { values[o.name] = found.user; words.shift(); }
+    } else if (o.kind === 'number') {
+      const value = Number(word.replace(',', '.'));
+      if (Number.isFinite(value)) { values[o.name] = value; words.shift(); }
+    } else {
+      values[o.name] = cut(n === command.options.length - 1 ? words.splice(0).join(' ') : words.shift(), 300);
+    }
+  }
+  const say = async content => { const m = await msg.reply(content).catch(() => null); if (m) setTimeout(() => m.delete().catch(() => {}), 8000); };
+  if (command.options.some(o => o.required && values[o.name] === undefined)) return say(`${t('Use assim', 'Use it like this')}: \`${command.prefix}${command.name} ${command.options.map(o => `${o.kind === 'user' ? '@' : ''}${o.name}${o.required ? '' : '?'}`).join(' ')}\``);
+  const no = refuse(command, msg.member);
+  if (no) return say(no);
+  return msg.reply(customReply(command, msg.member, values));
 }
 
 // ── Lista de comandos com barra ──
 function buildSlashCommands() {
   const user = required => ({ type: 6, name: 'user', description: t('Membro', 'Member'), required });
   const reason = required => ({ type: 3, name: 'reason', description: t('Motivo', 'Reason'), required });
-  const list = slashCommands.map(c => ({ name: c.name, description: cut(c.description, 100) || t('Comando personalizado', 'Custom command') }));
+  const list = slashCommands.map(c => ({ name: c.name, description: cut(c.description, 100) || t('Comando personalizado', 'Custom command'), options: c.options.map(o => ({ type: { user: 6, text: 3, number: 10 }[o.kind], name: o.name, description: { user: t('Pessoa', 'Member'), text: t('Texto', 'Text'), number: t('Número', 'Number') }[o.kind], required: o.required, ...(o.kind === 'text' ? { maxLength: 300 } : {}) })) }));
   if (sys.info) {
     if (sys.info.info_ping) list.push({ name: 'ping', description: t('Mostra a latência do bot', 'Check bot latency') });
     if (sys.info.info_serverinfo) list.push({ name: 'serverinfo', description: t('Mostra dados do servidor', 'Show server information') });
@@ -766,7 +837,8 @@ function roleProblem(guild, role) {
 async function onRoleButton(i) {
   const cfg = sys.roles;
   const listed = cfg ? cfg.roles_list.map(item => findRole(i.guild, item.role)).filter(Boolean) : [];
-  const role = listed.find(r => r.id === i.customId.slice('role:'.length));
+  const fromCommands = commands.flatMap(c => c.buttons.filter(b => b.kind === 'role').map(b => findRole(i.guild, b.value))).filter(Boolean);
+  const role = [...listed, ...fromCommands].find(r => r.id === i.customId.slice('role:'.length));
   if (!role) return i.reply(privately(t('Este cargo não está mais disponível.', 'This role is no longer available.')));
   const problem = roleProblem(i.guild, role);
   if (problem) { console.warn(`${role.name}: ${problem}`); return i.reply(privately(t('Não consigo dar esse cargo agora. Avise a equipe do servidor.', 'I cannot give this role right now. Please tell the server team.'))); }
@@ -777,7 +849,7 @@ async function onRoleButton(i) {
     return i.editReply(t(`Cargo **${role.name}** retirado.`, `Role **${role.name}** removed.`));
   }
   await mine.add(role.id);
-  if (cfg.roles_single) {
+  if (cfg && cfg.roles_single && listed.some(r => r.id === role.id)) {
     const others = listed.filter(r => r.id !== role.id && mine.cache.has(r.id)).map(r => r.id);
     if (others.length) await mine.remove(others);
   }
@@ -929,7 +1001,7 @@ client.on(Events.InteractionCreate, async i => {
     if (i.isModalSubmit()) return await onModal(i);
     if (!i.isChatInputCommand()) return;
     const custom = slashCommands.find(c => c.name === i.commandName);
-    if (custom) return await i.reply(customReply(custom, i.member));
+    if (custom) return await runSlash(custom, i);
     if (Object.hasOwn(handlers, i.commandName)) await handlers[i.commandName](i);
   } catch (err) {
     console.error(t('Erro ao responder:', 'Interaction error:'), err);
@@ -990,7 +1062,7 @@ client.on(Events.MessageCreate, async msg => {
     if (sys.levels) await giveXp(msg).catch(err => console.warn(`XP: ${err.message}`));
     const first = msg.content.trim().split(/\s+/)[0].toLowerCase();
     const command = prefixCommands.find(c => first === (c.prefix + c.name).toLowerCase());
-    if (command) await msg.reply(customReply(command, msg.member));
+    if (command) await runPrefix(command, msg);
   } catch (err) { console.error(t('Erro ao ler mensagem:', 'Message error:'), err); }
 });
 

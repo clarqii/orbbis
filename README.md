@@ -42,7 +42,7 @@ Choose what the bot does, see how it looks on Discord and download it ready to r
 <tr>
 <td width="33%" valign="top"><img src=".github/readme/icons/polls.svg" width="28" height="28" alt=""><br><b>Polls</b><br>Asks a question and counts the votes.</td>
 <td width="33%" valign="top"><img src=".github/readme/icons/info.svg" width="28" height="28" alt=""><br><b>Server info</b><br>Commands about the server and its members.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Your commands</b><br>With text, embeds, colors and images.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Your commands</b><br>With fields, buttons, random replies and cooldowns.</td>
 </tr>
 </table>
 

@@ -72,6 +72,15 @@
 <li><code>{server}</code> escreve o nome do servidor</li>
 <li><code>{membercount}</code> escreve o número de membros</li>
 </ul>
+<h3>Comandos avançados</h3>
+<p>No formulário do comando há quatro partes opcionais. A lista de comandos também tem exemplos prontos para copiar.</p>
+<ul>
+<li><b>Campos:</b> a pessoa preenche ao usar, como em <code>/abracar @alguém</code>. Um campo pode ser uma pessoa, um texto ou um número. Se ele se chama <code>pessoa</code>, escreva <code>{pessoa}</code> na resposta.</li>
+<li><b>Outras respostas:</b> o bot sorteia uma a cada uso. Serve para brincadeiras como cara ou coroa.</li>
+<li><b>Botões:</b> até 5, que abrem um link ou dão um cargo. Clicar de novo tira o cargo.</li>
+<li><b>Quem pode usar:</b> tempo de espera por pessoa, cargo exigido e resposta que só quem usou vê. Quem pode gerenciar o servidor não precisa do cargo.</li>
+</ul>
+<p>Nos comandos com <code>!</code> e outros prefixos, os campos são escritos na ordem, como em <code>!elogiar @alguém muito legal</code>. A resposta privada só existe nos comandos com <code>/</code>. A espera recomeça se o bot reiniciar.</p>
 <h2 id="sistemas">Sistemas</h2>
 <p>Canais e cargos aceitam o nome ou o ID. O nome precisa ser igual ao do servidor, e o canal precisa existir. Se o bot não encontrar, ele avisa na janela onde está rodando.</p>
 <p>Avisos de moderação, níveis, moedas, sorteios e enquetes em andamento ficam no arquivo <code>data.json</code>, ao lado do bot. Se ele reiniciar, continua de onde parou, e o que venceu com ele desligado termina assim que ele volta.</p>
@@ -174,6 +183,15 @@ node index.js</code></pre>
 <li><code>{server}</code> writes the server name</li>
 <li><code>{membercount}</code> writes the number of members</li>
 </ul>
+<h3>Advanced commands</h3>
+<p>The command form has four optional parts. The command list also has ready-made examples to copy.</p>
+<ul>
+<li><b>Fields:</b> people fill them in when using the command, as in <code>/hug @someone</code>. A field can be a member, a text or a number. If it is called <code>member</code>, write <code>{member}</code> in the reply.</li>
+<li><b>Other replies:</b> the bot picks one each time. Good for games like heads or tails.</li>
+<li><b>Buttons:</b> up to 5, which open a link or give a role. Clicking again removes the role.</li>
+<li><b>Who can use it:</b> a wait per person, a required role and a reply only the user sees. People who can manage the server do not need the role.</li>
+</ul>
+<p>In commands with <code>!</code> and other prefixes, fields are typed in order, as in <code>!praise @someone very kind</code>. Private replies only exist in <code>/</code> commands. The wait starts over if the bot restarts.</p>
 <h2>Systems</h2>
 <p>Channels and roles accept a name or an ID. The name must match the server, and the channel must exist. If the bot cannot find it, it says so in the window where it is running.</p>
 <p>Moderation warnings, levels, coins and running giveaways and polls are kept in the <code>data.json</code> file, next to the bot. If it restarts, it picks up where it stopped, and anything that expired while it was off ends as soon as it is back.</p>
