@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-title-en="Bot editor | Orbbis">Editor de bots | Orbbis</title>
+<meta name="description" content="Monte seu bot do Discord em cinco passos, com prévia ao vivo, e baixe os arquivos prontos.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111112">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&family=Orbitron:wght@800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="icons.js"></script>
+<script src="bot-core.js"></script>
+<script src="bot-runtime.js"></script>
+<script src="site.js"></script>
+<script src="chat.js"></script>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<script src="stage.js"></script>
+<header class="top ed-top"><div class="in">
+  <a class="logo short" href="./" aria-label="Orbbis">Orbbis</a>
+  <span class="save-state" id="save-state" role="status"></span>
+  <button class="btn small quiet" id="import" type="button"><i data-i="open"></i><span data-en="Open&lt;span class='hide-s'&gt; project&lt;/span&gt;">Abrir<span class="hide-s"> projeto</span></span></button>
+  <button class="btn small quiet" id="export" type="button"><i data-i="save"></i><span data-en="Save&lt;span class='hide-s'&gt; project&lt;/span&gt;">Salvar<span class="hide-s"> projeto</span></span></button>
+  <button class="btn small quiet hide-s" type="button" data-act="share"><i data-i="share"></i><span data-en="Share">Compartilhar</span></button>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <div class="switches"></div>
+</div></header>
+
+<main class="ed">
+  <div class="track"><ol class="steps" id="steps"></ol><div class="slot" data-slot></div></div>
+  <div class="work">
+    <div class="notice" id="notice" role="status" hidden></div>
+
+    <section id="s1" data-shape="token">
+      <h1 tabindex="-1" data-en="Bot token">Token do bot</h1>
+      <p class="lede" data-en="The token is the bot's password. It stays in this tab and goes only to Discord, to check the name.">O token é a senha do bot. Ele fica só nesta aba e vai apenas para o Discord, para conferir o nome.</p>
+      <div class="field">
+        <label for="token" data-en="Token">Token</label>
+        <div class="row">
+          <div class="grow"><input type="password" id="token" autocomplete="off" spellcheck="false"></div>
+          <button class="btn small quiet" id="show-token" type="button" aria-pressed="false"></button>
+        </div>
+        <div class="state" id="token-state" role="status"></div>
+      </div>
+      <div class="box">
+        <h3 data-en="Don't have a token yet?">Ainda não tem um token?</h3>
+        <ol class="next">
+          <li data-en="Open the &lt;a href='https://discord.com/developers/applications' target='_blank' rel='noopener'&gt;Discord Developer Portal&lt;/a&gt; and choose New Application.">Abra o <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> e escolha New Application.</li>
+          <li data-en="Give it a name. That is the name your bot will have.">Dê um nome. É o nome que o seu bot vai ter.</li>
+          <li data-en="In the Bot menu, choose Reset Token and copy the code.">No menu Bot, escolha Reset Token e copie o código.</li>
+        </ol>
+      </div>
+      <h2 data-en="Name and status">Nome e status</h2>
+      <div class="field">
+        <label for="bot-name" data-en="Name in the project">Nome no projeto</label>
+        <input class="input" id="bot-name" maxlength="100">
+        <p class="hint" data-en="Filled in when the token is checked. To change the name in Discord, use the Developer Portal.">Preenchido quando o token é conferido. Para mudar o nome no Discord, use o Developer Portal.</p>
+      </div>
+      <div class="field">
+        <label for="status-text" data-en="Status under the name (optional)">Status abaixo do nome (opcional)</label>
+        <div class="row"><select class="input" id="status-type" style="width:auto" aria-label="Tipo de status" data-en-label="Status type"></select><div class="grow"><input id="status-text" maxlength="128"></div></div>
+      </div>
+      <div class="field">
+        <span class="label" id="prefix-label" data-en="Prefix suggested for new commands">Prefixo sugerido para comandos novos</span>
+        <div class="pills" id="prefix" role="group" aria-labelledby="prefix-label"></div>
+        <p class="hint" data-en="With / the command appears in Discord's own menu. The others are typed in chat, like !hello.">Com / o comando aparece no menu do próprio Discord. Os outros são digitados no chat, como !oi.</p>
+      </div>
+      <h2 data-en="Start with a ready-made bot (optional)">Comece com um bot já montado (opcional)</h2>
+      <div class="models small" id="models"></div>
+    </section>
+
+    <section id="s2" data-shape="command" hidden>
+      <h1 tabindex="-1" data-en="Commands">Comandos</h1>
+      <p class="lede" data-en="Each command has a name and a reply. This step is optional: the systems already bring their own.">Cada comando tem um nome e uma resposta. Este passo é opcional: os sistemas já trazem os deles.</p>
+      <div id="commands"></div>
+    </section>
+
+    <section id="s3" data-shape="systems" hidden>
+      <h1 tabindex="-1" data-en="Systems">Sistemas</h1>
+      <p class="lede" data-en="Turn on what your server needs. The options open right below.">Ligue o que o seu servidor precisa. As opções abrem logo abaixo.</p>
+      <div id="systems"></div>
+    </section>
+
+    <section id="s4" data-shape="download" hidden>
+      <h1 tabindex="-1" data-en="Download">Baixar</h1>
+      <p class="lede" data-en="Choose where it will run. The files change a little for each place.">Escolha onde ele vai rodar. Os arquivos mudam um pouco para cada lugar.</p>
+      <div id="download"></div>
+    </section>
+
+    <section id="s5" data-shape="invite" hidden>
+      <h1 tabindex="-1" data-en="Invite">Convidar</h1>
+      <p class="lede" data-en="The link asks only for the permissions your systems use.">O link pede só as permissões que os seus sistemas usam.</p>
+      <div id="invite"></div>
+    </section>
+
+    <div class="bar">
+      <button class="btn quiet" id="back" type="button"><i data-i="back"></i><span data-en="Back">Voltar</span></button>
+      <button class="btn" id="next" type="button"></button>
+    </div>
+  </div>
+
+  <aside class="side" aria-label="Prévia" data-en-label="Preview">
+    <h2 id="side-title"></h2>
+    <div id="preview"></div>
+    <h3 data-en="Test your bot">Teste o seu bot</h3>
+    <div class="dc tester" id="tester">
+      <div class="log" aria-live="polite" tabindex="0" aria-label="Conversa" data-en-label="Chat"></div>
+      <div class="tryit"></div>
+      <form class="say"><input maxlength="200" autocomplete="off" autocapitalize="none" enterkeyhint="send"><button><i data-i="invite"></i></button></form>
+    </div>
+    <div id="summary"></div>
+  </aside>
+</main>
+<noscript><p class="wrap">O editor precisa de JavaScript. / The editor needs JavaScript.</p></noscript>
+<script src="editor.js"></script>
+</body>
+</html>

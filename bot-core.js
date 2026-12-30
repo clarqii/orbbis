@@ -1,0 +1,509 @@
+// Regras do Orbbis que não dependem da tela: sistemas, validação, permissões e arquivos do bot.
+// Usado pelo editor, pela página inicial e pelos testes.
+const OrbbisCore = (() => {
+  // Textos em par: [português, inglês]
+  const text = (id, label, def = '', placeholder = '') => ({ id, type: 'text', label, def, placeholder });
+  const area = (id, label, def = '', vars = false) => ({ id, type: 'area', label, def, vars });
+  const toggle = (id, label, def) => ({ id, type: 'toggle', label, def });
+  const number = (id, label, def, max) => ({ id, type: 'number', label, def, max });
+  const image = (id, label) => ({ id, type: 'image', label, def: '' });
+  // Lista de linhas com colunas: [chave, nome da coluna]. A primeira é sempre o emoji
+  const rows = (id, label, item, cols, def) => ({ id, type: 'rows', label, item, cols: [['emoji', 'Emoji'], ...cols], def });
+
+  const CHANNEL = ['Canal (nome ou ID)', 'Channel (name or ID)'];
+  const LOG = ['Canal de registros (nome ou ID)', 'Log channel (name or ID)'];
+
+  const SYSTEMS = {
+    welcome: {
+      name: ['Boas-vindas', 'Welcome'], desc: ['Recebe cada pessoa que entra no servidor.', 'Greets everyone who joins the server.'],
+      commands: [],
+      fields: [
+        text('welcome_channel', CHANNEL, ['geral', 'general'], 'geral'),
+        area('welcome_msg', ['Mensagem', 'Message'], ['Bem-vindo(a), {user}! Você é o membro nº {membercount} de **{server}**.', 'Welcome {user} to **{server}**! You are member #{membercount}.'], true),
+        toggle('welcome_dm', ['Enviar no privado em vez do canal', 'Send as a DM instead'], false),
+        toggle('welcome_embed', ['Mostrar em um cartão (embed)', 'Show in an embed'], true),
+        text('welcome_embed_title', ['Título do cartão', 'Embed title'], ['Chegou gente nova', 'Someone new is here']),
+        { id: 'welcome_embed_color', type: 'color', label: ['Cor do cartão', 'Embed color'], def: '#7c3aed' },
+        image('welcome_image', ['Imagem ou GIF', 'Image or GIF']),
+      ],
+    },
+    goodbye: {
+      name: ['Despedida', 'Goodbye'], desc: ['Avisa quando alguém sai.', 'Posts a message when someone leaves.'],
+      commands: [],
+      fields: [
+        text('goodbye_channel', CHANNEL, ['geral', 'general'], 'geral'),
+        area('goodbye_msg', ['Mensagem', 'Message'], ['{username} saiu do servidor. Até a próxima!', '{username} left the server. See you around!'], true),
+        toggle('goodbye_embed', ['Mostrar em um cartão (embed)', 'Show in an embed'], false),
+        image('goodbye_image', ['Imagem ou GIF', 'Image or GIF']),
+      ],
+    },
+    automod: {
+      name: ['Auto-moderação', 'Auto-moderation'], desc: ['Apaga palavras proibidas, convites e spam.', 'Removes banned words, invites and spam.'],
+      commands: [],
+      fields: [
+        { ...area('automod_words', ['Palavras proibidas, separadas por vírgula', 'Banned words, separated by commas']), hint: ['Bloqueia a palavra inteira. Com * no fim, pega também as variações: chat* bloqueia chato e chatice.', 'Blocks the whole word. Add * at the end to catch variations: spam* blocks spammer and spamming.'] },
+        { id: 'automod_action', type: 'select', label: ['O que fazer com quem escreveu', 'What to do with the author'], def: 'warn', options: { warn: ['Só avisar', 'Just warn'], timeout: ['Silenciar por 5 minutos', 'Timeout for 5 minutes'], kick: ['Expulsar', 'Kick'], ban: ['Banir', 'Ban'] } },
+        text('automod_warn_msg', ['Aviso no canal', 'Warning in the channel'], ['{user}, essa mensagem não é permitida aqui.', '{user}, that message is not allowed here.']),
+        toggle('automod_anti_invite', ['Bloquear convites de outros servidores', 'Block invites to other servers'], true),
+        toggle('automod_anti_spam', ['Bloquear 5 mensagens em 5 segundos', 'Block 5 messages in 5 seconds'], true),
+        toggle('automod_ignore_staff', ['Deixar de fora quem pode gerenciar mensagens', 'Skip members who can manage messages'], true),
+        text('automod_log_channel', LOG, '', 'mod-logs'),
+      ],
+    },
+    moderation: {
+      name: ['Moderação', 'Moderation'], desc: ['Banir, expulsar, silenciar e avisar por comando.', 'Ban, kick, mute and warn with commands.'],
+      commands: ['ban', 'kick', 'mute', 'warn', 'warnings', 'clearwarn', 'purge'],
+      fields: [
+        text('mod_log_channel', LOG, 'mod-logs', 'mod-logs'),
+        number('mod_warn_threshold', ['Avisos até a expulsão automática (0 desliga)', 'Warnings before auto-kick (0 turns it off)'], 3, 100),
+        toggle('mod_dm_on_punish', ['Avisar a pessoa punida no privado', 'DM the punished member'], true),
+      ],
+    },
+    logs: {
+      name: ['Registros', 'Server logs'], desc: ['Guarda entradas, saídas, banimentos e mensagens alteradas.', 'Records joins, leaves, bans and changed messages.'],
+      commands: [],
+      fields: [
+        text('logs_channel', LOG, 'logs', 'logs'),
+        toggle('logs_joins', ['Entradas', 'Joins'], true),
+        toggle('logs_leaves', ['Saídas', 'Leaves'], true),
+        toggle('logs_bans', ['Banimentos', 'Bans'], true),
+        toggle('logs_msg_edit', ['Mensagens editadas', 'Edited messages'], true),
+        toggle('logs_msg_delete', ['Mensagens apagadas', 'Deleted messages'], true),
+      ],
+    },
+    autorole: {
+      name: ['Cargo automático', 'Auto role'], desc: ['Dá um cargo a quem acabou de entrar.', 'Gives a role to new members.'],
+      commands: [],
+      fields: [
+        text('autorole_role', ['Nome do cargo, igual ao do servidor', 'Role name, exactly as in the server'], ['Membro', 'Member']),
+        toggle('autorole_bots', ['Dar também a bots', 'Also give it to bots'], false),
+      ],
+    },
+    tickets: {
+      name: ['Tickets de suporte', 'Support tickets'], desc: ['Abre um canal privado para cada pedido de ajuda.', 'Opens a private channel for each help request.'],
+      commands: ['tickets'],
+      fields: [
+        text('tickets_channel', ['Canal do painel (vazio usa o canal do comando)', 'Panel channel (empty uses the command channel)'], '', 'suporte'),
+        text('tickets_embed_title', ['Título do painel', 'Panel title'], ['Central de ajuda', 'Help center']),
+        area('tickets_embed_desc', ['Texto do painel', 'Panel text'], ['Precisa de ajuda? Abra um ticket e a equipe responde em um canal só seu.', 'Need help? Open a ticket and the team will answer in a private channel.']),
+        text('tickets_btn_label', ['Texto do botão', 'Button text'], ['Abrir ticket', 'Open ticket']),
+        text('tickets_btn_emoji', ['Emoji do botão (opcional)', 'Button emoji (optional)'], '🎫'),
+        rows('tickets_categories', ['Categorias', 'Categories'], ['categoria', 'category'], [['name', ['Nome', 'Name']], ['desc', ['Descrição', 'Description']]], [
+          [{ emoji: '🔧', name: 'Suporte técnico', desc: 'Erros e problemas' }, { emoji: '💳', name: 'Pagamentos', desc: 'Cobranças e reembolsos' }, { emoji: '💬', name: 'Outro assunto', desc: '' }],
+          [{ emoji: '🔧', name: 'Technical support', desc: 'Bugs and errors' }, { emoji: '💳', name: 'Payments', desc: 'Billing and refunds' }, { emoji: '💬', name: 'Something else', desc: '' }],
+        ]),
+        area('tickets_welcome_msg', ['Mensagem dentro do ticket', 'Message inside the ticket'], ['Obrigado pelo contato! A equipe já vai te responder.', 'Thanks for reaching out! The team will be with you shortly.']),
+        text('tickets_close_label', ['Texto do botão de fechar', 'Close button text'], ['Fechar ticket', 'Close ticket']),
+        text('tickets_category', ['Pasta onde os tickets são criados', 'Folder where tickets are created'], 'Tickets'),
+        text('tickets_ping_role', ['Cargo da equipe (nome ou ID)', 'Team role (name or ID)'], '', 'Suporte'),
+        text('tickets_log_channel', LOG, '', 'ticket-logs'),
+        toggle('tickets_allow_image', ['Pedir link de imagem ao abrir', 'Ask for an image link when opening'], false),
+      ],
+    },
+    roles: {
+      name: ['Cargos por botão', 'Button roles'], desc: ['Cada pessoa escolhe os próprios cargos clicando.', 'Members pick their own roles with a click.'],
+      commands: ['roles'],
+      note: ['Crie os cargos no servidor primeiro. Depois use /roles para publicar o painel. Cargos com permissões de equipe não podem ser dados por botão.', 'Create the roles in the server first. Then use /roles to post the panel. Roles with staff permissions cannot be given by a button.'],
+      fields: [
+        text('roles_channel', ['Canal do painel (vazio usa o canal do comando)', 'Panel channel (empty uses the command channel)'], '', 'cargos'),
+        text('roles_title', ['Título do painel', 'Panel title'], ['Escolha os seus cargos', 'Pick your roles']),
+        area('roles_desc', ['Texto do painel', 'Panel text'], ['Clique para receber um cargo. Clique de novo para tirar.', 'Click to get a role. Click again to remove it.']),
+        { ...rows('roles_list', ['Botões', 'Buttons'], ['botão', 'button'], [['name', ['Texto do botão', 'Button text']], ['role', ['Cargo no servidor', 'Role in the server']]], [
+          [{ emoji: '🎮', name: 'Jogos', role: 'Jogos' }, { emoji: '📢', name: 'Avisos', role: 'Avisos' }, { emoji: '🎁', name: 'Sorteios', role: 'Sorteios' }],
+          [{ emoji: '🎮', name: 'Games', role: 'Games' }, { emoji: '📢', name: 'News', role: 'News' }, { emoji: '🎁', name: 'Giveaways', role: 'Giveaways' }],
+        ]), hint: ['Em cada linha: emoji, texto do botão e cargo, com o nome igual ao do servidor.', 'In each row: emoji, button text and role, with the same name as in the server.'] },
+        toggle('roles_single', ['Só um cargo por pessoa (bom para cores)', 'Only one role per person (good for colors)'], false),
+      ],
+    },
+    verify: {
+      name: ['Verificação', 'Verification'], desc: ['Libera o servidor para quem clicar no botão.', 'Opens the server to whoever clicks the button.'],
+      commands: ['verify'],
+      note: ['No servidor, deixe os canais visíveis só para o cargo de verificado e o canal da verificação aberto para todos. Depois use /verify para publicar o painel.', 'In your server, make the channels visible only to the verified role and keep the verification channel open to everyone. Then use /verify to post the panel.'],
+      fields: [
+        text('verify_channel', ['Canal do painel (vazio usa o canal do comando)', 'Panel channel (empty uses the command channel)'], '', 'verificacao'),
+        text('verify_role', ['Cargo de quem foi verificado', 'Role for verified members'], ['Verificado', 'Verified']),
+        text('verify_remove_role', ['Cargo para tirar ao verificar (opcional)', 'Role to remove when verified (optional)']),
+        text('verify_title', ['Título do painel', 'Panel title'], ['Verificação', 'Verification']),
+        area('verify_desc', ['Texto do painel', 'Panel text'], ['Clique no botão para liberar o servidor.', 'Click the button to open the server.']),
+        text('verify_btn_label', ['Texto do botão', 'Button text'], ['Quero entrar', 'Let me in']),
+        text('verify_btn_emoji', ['Emoji do botão (opcional)', 'Button emoji (optional)'], '✅'),
+        toggle('verify_question', ['Pedir uma conta simples, para segurar robôs', 'Ask a simple sum, to hold back bots'], true),
+        number('verify_min_age', ['Idade mínima da conta em dias (0 desliga)', 'Minimum account age in days (0 turns it off)'], 1, 3650),
+        text('verify_log_channel', LOG, '', 'logs'),
+      ],
+    },
+    giveaway: {
+      name: ['Sorteios', 'Giveaways'], desc: ['Sorteia um prêmio entre quem reagir.', 'Picks a winner among people who react.'],
+      commands: ['giveaway'],
+      fields: [
+        number('giveaway_duration', ['Duração padrão em minutos', 'Default duration in minutes'], 60, 35000),
+        text('giveaway_emoji', ['Emoji para participar', 'Emoji to enter'], '🎉'),
+        text('giveaway_winner_msg', ['Mensagem do resultado', 'Winner message'], ['{winner} ganhou **{prize}**!', '{winner} won **{prize}**!']),
+        { ...text('giveaway_role', ['Cargo que pode criar sorteios (opcional)', 'Role that can start giveaways (optional)'], '', ''), hint: ['Quem pode gerenciar o servidor sempre consegue. Vazio, só essas pessoas.', 'People who can manage the server always can. If empty, only they can.'] },
+        number('giveaway_min_account_age', ['Idade mínima da conta em dias', 'Minimum account age in days'], 0, 3650),
+      ],
+    },
+    polls: {
+      name: ['Enquetes', 'Polls'], desc: ['Pergunta algo e conta os votos.', 'Asks a question and counts the votes.'],
+      commands: ['poll'],
+      fields: [
+        text('polls_yes', ['Emoji do sim', 'Yes emoji'], '👍'),
+        text('polls_no', ['Emoji do não', 'No emoji'], '👎'),
+        toggle('polls_show_results', ['Publicar o resultado no fim', 'Post the result at the end'], true),
+        number('polls_duration', ['Duração em minutos', 'Duration in minutes'], 30, 35000),
+      ],
+    },
+    info: {
+      name: ['Informações', 'Server info'], desc: ['Comandos simples sobre o servidor e os membros.', 'Simple commands about the server and its members.'],
+      commands: ['ping', 'serverinfo', 'userinfo', 'avatar'],
+      fields: [
+        toggle('info_ping', ['/ping, latência do bot', '/ping, bot latency'], true),
+        toggle('info_serverinfo', ['/serverinfo, dados do servidor', '/serverinfo, server details'], true),
+        toggle('info_userinfo', ['/userinfo, dados de um membro', '/userinfo, member details'], true),
+        toggle('info_avatar', ['/avatar, foto de um membro', '/avatar, member picture'], true),
+      ],
+    },
+  };
+
+  const PREFIXES = ['/', '!', '?', '.', '+', '-'];
+  const STATUS_TYPES = { Playing: ['Jogando', 'Playing'], Watching: ['Assistindo', 'Watching'], Listening: ['Ouvindo', 'Listening to'], Competing: ['Competindo em', 'Competing in'] };
+  const pick = (pair, lang) => (Array.isArray(pair) ? pair[lang === 'pt' ? 0 : 1] : pair);
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const fieldDefault = (field, lang) => clone(pick(field.def, lang));
+
+  const isColor = v => /^#[0-9a-f]{6}$/i.test(v);
+  const isUrl = v => /^https?:\/\/[^\s"'<>]+$/i.test(v);
+  const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
+  // Emoji comum ou do servidor, no formato <:nome:id>. O Discord recusa o painel inteiro se um botão tiver outra coisa
+  const isEmoji = v => /^<a?:\w{2,32}:\d{15,25}>$/.test(v) || (/[\p{Extended_Pictographic}\p{RI}\u20e3]/u.test(v) && !/[\p{L}\s]/u.test(v));
+  const cleanCommandName = v => str(v, 100).trim().toLowerCase().replace(/^[/!?.+-]+/, '').replace(/\s+/g, '-').slice(0, 32);
+
+  function newProject(lang) {
+    const project = { version: '2.0', bot: { name: '', clientId: '', avatar: '', prefix: '/', statusType: 'Playing', statusText: '' }, commands: [], systems: {}, systemsConfig: {} };
+    for (const [id, system] of Object.entries(SYSTEMS)) {
+      project.systems[id] = id === 'info';
+      project.systemsConfig[id] = Object.fromEntries(system.fields.map(f => [f.id, fieldDefault(f, lang)]));
+    }
+    return project;
+  }
+
+  function cleanField(field, value, fallback) {
+    if (value === undefined || value === null) return fallback;
+    switch (field.type) {
+      case 'toggle': return Boolean(value);
+      case 'number': { const n = Math.round(Number(value)); return Number.isFinite(n) ? Math.min(Math.max(n, 0), field.max) : fallback; }
+      case 'color': return isColor(value) ? value : fallback;
+      case 'image': return isUrl(value) ? value : '';
+      case 'select': return Object.hasOwn(field.options, value) ? value : fallback;
+      case 'rows': return Array.isArray(value) ? value.slice(0, 25).map(c => Object.fromEntries(field.cols.map(([key]) => [key, str(c?.[key], key === 'emoji' ? 60 : 100)]))) : fallback;
+      default: return str(value);
+    }
+  }
+
+  // Aceita projetos novos e também os orbbis.json da versão antiga
+  function readProject(raw, lang) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid project');
+    if (!raw.bot && !raw.commands && !raw.systems) throw new Error('invalid project');
+    const project = newProject(lang);
+    const bot = raw.bot || {};
+    project.bot.name = str(bot.name, 100);
+    project.bot.clientId = /^\d{15,25}$/.test(bot.clientId) ? bot.clientId : '';
+    project.bot.avatar = /^https:\/\/cdn\.discordapp\.com\/[\w./?=-]+$/.test(bot.avatar) ? bot.avatar : '';
+    project.bot.prefix = PREFIXES.includes(bot.prefix) ? bot.prefix : '/';
+    project.bot.statusType = Object.hasOwn(STATUS_TYPES, bot.statusType) ? bot.statusType : 'Playing';
+    project.bot.statusText = str(bot.statusText, 128);
+    project.commands = (Array.isArray(raw.commands) ? raw.commands : []).filter(c => c && typeof c === 'object').map(c => ({
+      prefix: PREFIXES.includes(c.prefix) ? c.prefix : '/',
+      name: cleanCommandName(c.name),
+      description: str(c.description, 100),
+      content: str(c.content, 2000),
+      image_url: isUrl(c.image_url) ? c.image_url : '',
+      img_pos: c.img_pos === 'thumbnail' ? 'thumbnail' : 'below',
+      embed_title: str(c.embed_title, 256),
+      embed_color: isColor(c.embed_color) ? c.embed_color : '#7c3aed',
+      embed_footer: str(c.embed_footer, 2000),
+    }));
+    for (const [id, system] of Object.entries(SYSTEMS)) {
+      if (raw.systems && id in raw.systems) project.systems[id] = Boolean(raw.systems[id]);
+      const saved = { ...(raw.systemsConfig?.[id] || {}) };
+      if (!saved[`${id}_image`] && saved[`${id}_image_upload`]) saved[`${id}_image`] = saved[`${id}_image_upload`];
+      for (const f of system.fields) project.systemsConfig[id][f.id] = cleanField(f, saved[f.id], project.systemsConfig[id][f.id]);
+    }
+    return project;
+  }
+
+  // Modelos: bots já montados para a pessoa só trocar os textos. Comandos: [nome, título do cartão, resposta]
+  const TEMPLATES = {
+    games: {
+      name: ['Servidor de jogos', 'Gaming server'], desc: ['Recebe a galera, faz sorteio e decide o jogo da noite.', 'Welcomes players, runs giveaways and picks tonight’s game.'], color: '#a321c9',
+      systems: ['welcome', 'autorole', 'roles', 'giveaway', 'polls', 'info'], status: ['Playing', ['com a galera', 'with the squad']],
+      config: { welcome: { welcome_embed_title: ['Novo player no servidor', 'New player joined'], welcome_msg: ['{user} entrou no **{server}**! Já somos {membercount}.\nUse /regras antes de jogar.', '{user} joined **{server}**! We are {membercount} now.\nUse /rules before playing.'] } },
+      commands: [
+        [['regras', 'rules'], ['Regras do servidor', 'Server rules'], ['1. Respeite todo mundo\n2. Sem trapaça\n3. Sem spam', '1. Respect everyone\n2. No cheating\n3. No spam']],
+        [['time', 'squad'], ['Procurando time?', 'Looking for a squad?'], ['Diga o **jogo**, o seu **nível** e o **horário** e espere alguém chamar.', 'Post the **game**, your **rank** and the **time**, and wait for a ping.']],
+        [['horarios', 'schedule'], ['Quando a gente joga', 'When we play'], ['**Sexta:** 21h\n**Sábado:** 20h', '**Friday:** 9 pm\n**Saturday:** 8 pm']],
+      ],
+    },
+    store: {
+      name: ['Loja', 'Store'], desc: ['Atende por ticket e responde as dúvidas que sempre voltam.', 'Handles tickets and answers the questions that keep coming.'], color: '#b07400',
+      systems: ['welcome', 'tickets', 'moderation', 'logs'], status: ['Watching', ['os pedidos', 'the orders']],
+      config: {
+        welcome: { welcome_embed_title: ['Bem-vindo à loja', 'Welcome to the store'], welcome_msg: ['Oi, {user}! Veja /pagamento e /entrega, ou abra um ticket para comprar.', 'Hi {user}! Check /payment and /delivery, or open a ticket to buy.'] },
+        tickets: { tickets_embed_title: ['Atendimento', 'Customer service'], tickets_embed_desc: ['Quer comprar ou precisa de ajuda com um pedido? Abra um ticket.', 'Want to buy, or need help with an order? Open a ticket.'], tickets_categories: [
+          [{ emoji: '🛒', name: 'Quero comprar', desc: 'Pedidos novos' }, { emoji: '📦', name: 'Meu pedido', desc: 'Entrega e troca' }, { emoji: '💬', name: 'Outro assunto', desc: '' }],
+          [{ emoji: '🛒', name: 'I want to buy', desc: 'New orders' }, { emoji: '📦', name: 'My order', desc: 'Delivery and returns' }, { emoji: '💬', name: 'Something else', desc: '' }],
+        ] },
+      },
+      commands: [
+        [['pagamento', 'payment'], ['Formas de pagamento', 'Payment methods'], ['Aceitamos **Pix** e **cartão**.\nAbra um ticket para receber os dados.', 'We accept **card** and **bank transfer**.\nOpen a ticket to get the details.']],
+        [['entrega', 'delivery'], ['Prazo de entrega', 'Delivery time'], ['A entrega sai depois da confirmação do pagamento.', 'Orders ship after the payment is confirmed.']],
+        [['horario', 'hours'], ['Horário de atendimento', 'Opening hours'], ['**Segunda a sexta:** 9h às 18h', '**Monday to Friday:** 9 am to 6 pm']],
+      ],
+    },
+    study: {
+      name: ['Grupo de estudos', 'Study group'], desc: ['Organiza o material, o cronograma e as votações.', 'Keeps materials, schedule and votes in one place.'], color: '#1f72d6',
+      systems: ['welcome', 'autorole', 'polls', 'info'], status: ['Listening', ['lo-fi para estudar', 'lo-fi beats']],
+      config: { welcome: { welcome_embed_title: ['Mais alguém para estudar', 'A new study buddy'], welcome_msg: ['Oi, {user}! Veja /material e /cronograma para começar.', 'Hi {user}! Check /materials and /schedule to get started.'] }, autorole: { autorole_role: ['Estudante', 'Student'] } },
+      commands: [
+        [['material', 'materials'], ['Material de estudo', 'Study materials'], ['**Matemática:** cole o link aqui\n**Redação:** cole o link aqui', '**Math:** paste the link here\n**Writing:** paste the link here']],
+        [['cronograma', 'schedule'], ['Cronograma da semana', 'This week'], ['**Segunda:** matemática\n**Quarta:** redação\n**Sexta:** revisão', '**Monday:** math\n**Wednesday:** writing\n**Friday:** review']],
+        [['regras', 'rules'], ['Combinados', 'House rules'], ['1. Dúvida nenhuma é boba\n2. Silêncio nas salas de foco\n3. Cite a fonte', '1. No question is silly\n2. Quiet in focus rooms\n3. Cite your sources']],
+      ],
+    },
+    creator: {
+      name: ['Comunidade de criador', 'Creator community'], desc: ['Protege o chat de convites e spam e divulga as suas redes.', 'Keeps invites and spam out and shares your channels.'], color: '#cf2f83',
+      systems: ['welcome', 'automod', 'giveaway', 'info'], status: ['Watching', ['a próxima live', 'the next stream']],
+      config: { welcome: { welcome_embed_title: ['Mais um inscrito', 'New subscriber'], welcome_msg: ['Que bom ter você aqui, {user}! Use /redes para não perder nada.', 'Great to have you, {user}! Use /links so you never miss a thing.'] } },
+      commands: [
+        [['redes', 'links'], ['Onde me achar', 'Find me here'], ['**YouTube:** cole o link aqui\n**Twitch:** cole o link aqui\n**Instagram:** cole o link aqui', '**YouTube:** paste the link here\n**Twitch:** paste the link here\n**Instagram:** paste the link here']],
+        [['live', 'stream'], ['Horário das lives', 'Stream schedule'], ['**Terça e quinta:** 20h', '**Tuesday and Thursday:** 8 pm']],
+        [['parceria', 'business'], ['Contato comercial', 'Business contact'], ['Mande a proposta para: escreva o e-mail aqui', 'Send proposals to: write the email here']],
+      ],
+    },
+  };
+  // Troca comandos e sistemas pelos do modelo, mas mantém o bot (nome, foto e identificação do token)
+  function fromTemplate(project, id, lang) {
+    const model = TEMPLATES[id];
+    const deep = v => (Array.isArray(v) ? clone(pick(v, lang)) : v);
+    return readProject({
+      bot: { ...project.bot, statusType: model.status[0], statusText: pick(model.status[1], lang) },
+      systems: Object.fromEntries(Object.keys(SYSTEMS).map(s => [s, model.systems.includes(s)])),
+      systemsConfig: Object.fromEntries(Object.entries(model.config).map(([s, fields]) => [s, Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, deep(v)]))])),
+      commands: model.commands.map(([name, title, content]) => ({ prefix: '/', name: pick(name, lang), description: pick(title, lang), embed_title: pick(title, lang), content: pick(content, lang), embed_color: model.color })),
+    }, lang);
+  }
+  // Comandos de modelo que ainda têm um texto do tipo "cole o link aqui"
+  const unfinishedCommands = project => project.commands.filter(c => /(link|e-?mail) (aqui|here)/i.test(c.content));
+  // Projeto resumido para caber em um link: só o que é diferente do padrão, sem token nem identificação do bot
+  function packProject(project, lang) {
+    const blank = newProject(lang);
+    const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+    const config = {};
+    for (const [id, system] of Object.entries(SYSTEMS)) for (const f of system.fields) if (differs(project.systemsConfig[id][f.id], blank.systemsConfig[id][f.id])) (config[id] ??= {})[f.id] = project.systemsConfig[id][f.id];
+    const { name, prefix, statusType, statusText } = project.bot;
+    return { lang, bot: { name, prefix, statusType, statusText }, systems: activeSystems(project), config, commands: project.commands.map(c => Object.fromEntries(Object.entries(c).filter(([k, v]) => v && !(k === 'img_pos' && v === 'below')))) };
+  }
+  function unpackProject(data) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.systems) || !Array.isArray(data.commands)) throw new Error('invalid link');
+    const { name, prefix, statusType, statusText } = data.bot || {};
+    return readProject({ bot: { name, prefix, statusType, statusText }, commands: data.commands.slice(0, 100), systems: Object.fromEntries(Object.keys(SYSTEMS).map(id => [id, data.systems.includes(id)])), systemsConfig: data.config }, data.lang === 'en' ? 'en' : 'pt');
+  }
+  // Diz se a pessoa já mexeu em algo que um modelo apagaria
+  function hasWork(project, lang) {
+    const blank = newProject(lang);
+    return project.commands.length > 0 || JSON.stringify([project.systems, project.systemsConfig]) !== JSON.stringify([blank.systems, blank.systemsConfig]);
+  }
+
+  const activeSystems = project => Object.keys(SYSTEMS).filter(id => project.systems[id]);
+
+  function systemCommands(project) {
+    return activeSystems(project).flatMap(id => SYSTEMS[id].commands.filter(name => id !== 'info' || project.systemsConfig.info[`info_${name}`]));
+  }
+
+  // Devolve null quando está tudo certo, ou a frase que explica o que corrigir
+  function commandProblem(project, command, index, lang) {
+    const say = (p, e) => pick([p, e], lang);
+    const label = command.prefix + command.name;
+    if (!command.name) return say('Dê um nome ao comando.', 'Give the command a name.');
+    if (!/^[\p{L}\p{N}_-]+$/u.test(command.name)) return say(`"${command.name}": use só letras, números, - e _ no nome.`, `"${command.name}": use only letters, numbers, - and _ in the name.`);
+    if (project.commands.some((c, i) => i !== index && c.prefix === command.prefix && c.name === command.name)) return say(`Já existe um comando ${label}.`, `There is already a ${label} command.`);
+    if (command.prefix === '/' && systemCommands(project).includes(command.name)) return say(`${label} já é usado por um sistema ligado. Escolha outro nome.`, `${label} is already used by a system that is on. Pick another name.`);
+    if (!command.content.trim() && !command.embed_title.trim() && !command.image_url) return say(`Escreva o que ${label} deve responder.`, `Write what ${label} should reply.`);
+    return null;
+  }
+
+  function findProblems(project, token, lang) {
+    const say = (p, e) => pick([p, e], lang);
+    const problems = [];
+    if (!token) problems.push({ step: 1, text: say('Cole o token do bot.', 'Paste the bot token.') });
+    project.commands.forEach((c, i) => { const text = commandProblem(project, c, i, lang); if (text) problems.push({ step: 2, text }); });
+    const cfg = project.systemsConfig;
+    const need = (id, field, ptText, enText) => { if (project.systems[id] && !String(cfg[id][field]).trim()) problems.push({ step: 3, text: say(ptText, enText) }); };
+    if (!cfg.welcome.welcome_dm) need('welcome', 'welcome_channel', 'Boas-vindas: diga em qual canal enviar.', 'Welcome: choose a channel.');
+    need('goodbye', 'goodbye_channel', 'Despedida: diga em qual canal enviar.', 'Goodbye: choose a channel.');
+    need('logs', 'logs_channel', 'Registros: diga em qual canal enviar.', 'Server logs: choose a channel.');
+    need('autorole', 'autorole_role', 'Cargo automático: diga qual cargo dar.', 'Auto role: choose a role.');
+    need('tickets', 'tickets_btn_label', 'Tickets: escreva o texto do botão.', 'Tickets: write the button text.');
+    need('tickets', 'tickets_close_label', 'Tickets: escreva o texto do botão de fechar.', 'Tickets: write the close button text.');
+    need('giveaway', 'giveaway_emoji', 'Sorteios: escolha um emoji.', 'Giveaways: choose an emoji.');
+    need('polls', 'polls_yes', 'Enquetes: escolha o emoji do sim.', 'Polls: choose the yes emoji.');
+    need('polls', 'polls_no', 'Enquetes: escolha o emoji do não.', 'Polls: choose the no emoji.');
+    need('roles', 'roles_title', 'Cargos por botão: escreva o título do painel.', 'Button roles: write the panel title.');
+    need('verify', 'verify_role', 'Verificação: diga qual cargo dar.', 'Verification: choose a role.');
+    need('verify', 'verify_title', 'Verificação: escreva o título do painel.', 'Verification: write the panel title.');
+    need('verify', 'verify_btn_label', 'Verificação: escreva o texto do botão.', 'Verification: write the button text.');
+    const same = (a, b) => a.trim().replace(/^@/, '').toLowerCase() === b.trim().replace(/^@/, '').toLowerCase();
+    if (project.systems.roles) {
+      const list = cfg.roles.roles_list;
+      if (!list.some(x => x.role.trim())) problems.push({ step: 3, text: say('Cargos por botão: diga o cargo de pelo menos um botão.', 'Button roles: choose the role of at least one button.') });
+      for (const x of list) if (x.name.trim() && !x.role.trim()) problems.push({ step: 3, text: say(`Cargos por botão: diga qual cargo o botão "${x.name}" dá.`, `Button roles: choose the role for the "${x.name}" button.`) });
+      for (const x of list) if (x.role.trim() && x.emoji.trim() && !isEmoji(x.emoji.trim())) problems.push({ step: 3, text: say(`Cargos por botão: "${x.emoji}" não é um emoji.`, `Button roles: "${x.emoji}" is not an emoji.`) });
+    }
+    if (project.systems.verify) {
+      const emoji = cfg.verify.verify_btn_emoji.trim();
+      if (emoji && !isEmoji(emoji)) problems.push({ step: 3, text: say(`Verificação: "${emoji}" não é um emoji.`, `Verification: "${emoji}" is not an emoji.`) });
+      if (project.systems.autorole && cfg.verify.verify_role.trim() && same(cfg.autorole.autorole_role, cfg.verify.verify_role)) problems.push({ step: 3, text: say('O cargo automático dá o mesmo cargo da verificação, então ninguém precisaria se verificar. Troque um dos dois.', 'Auto role gives the same role as verification, so nobody would need to verify. Change one of them.') });
+    }
+    if (project.systems.tickets && !cfg.tickets.tickets_categories.some(c => c.name.trim())) problems.push({ step: 3, text: say('Tickets: crie pelo menos uma categoria.', 'Tickets: add at least one category.') });
+    return problems;
+  }
+
+  // Bits oficiais do Discord. O de silenciar é o 40, por isso BigInt: conta normal estoura em 32 bits.
+  const PERMISSIONS = {
+    view: [10n, ['Ver canais', 'View channels']], send: [11n, ['Enviar mensagens', 'Send messages']], embed: [14n, ['Enviar cartões', 'Embed links']],
+    attach: [15n, ['Anexar arquivos', 'Attach files']], history: [16n, ['Ler histórico', 'Read message history']], react: [6n, ['Reagir', 'Add reactions']],
+    messages: [13n, ['Gerenciar mensagens', 'Manage messages']], channels: [4n, ['Gerenciar canais', 'Manage channels']], roles: [28n, ['Gerenciar cargos', 'Manage roles']],
+    kick: [1n, ['Expulsar membros', 'Kick members']], ban: [2n, ['Banir membros', 'Ban members']], timeout: [40n, ['Silenciar membros', 'Timeout members']],
+  };
+  function invitePermissions(project) {
+    const on = project.systems;
+    const needed = new Set(['view', 'send', 'embed', 'attach', 'history']);
+    const add = (...keys) => keys.forEach(k => needed.add(k));
+    if (on.polls || on.giveaway) add('react');
+    if (on.moderation) add('messages', 'kick', 'ban', 'timeout');
+    if (on.automod) { add('messages'); const a = project.systemsConfig.automod.automod_action; if (a !== 'warn') add(a); }
+    if (on.autorole || on.roles || on.verify) add('roles');
+    if (on.tickets) add('channels');
+    const keys = Object.keys(PERMISSIONS).filter(k => needed.has(k));
+    return { keys, value: keys.reduce((sum, k) => sum | (1n << PERMISSIONS[k][0]), 0n).toString() };
+  }
+  const inviteUrl = project => `https://discord.com/oauth2/authorize?client_id=${project.bot.clientId}&permissions=${invitePermissions(project).value}&scope=bot+applications.commands`;
+
+  // Quais chaves a pessoa precisa ligar no Developer Portal
+  function neededIntents(project) {
+    const on = project.systems;
+    const logs = project.systemsConfig.logs;
+    return {
+      members: Boolean(on.welcome || on.goodbye || on.autorole || (on.logs && (logs.logs_joins || logs.logs_leaves))),
+      content: Boolean(on.automod || project.commands.some(c => c.prefix !== '/') || (on.logs && (logs.logs_msg_edit || logs.logs_msg_delete))),
+    };
+  }
+
+  // Sistemas que guardam algo no data.json do bot
+  const keepsData = project => Boolean(project.systems.moderation || project.systems.giveaway || project.systems.polls);
+
+  const slug = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'bot-discord';
+
+  function botConfig(project, lang) {
+    const systems = {};
+    for (const id of activeSystems(project)) systems[id] = clone(project.systemsConfig[id]);
+    if (systems.tickets) systems.tickets.tickets_categories = systems.tickets.tickets_categories.filter(c => c.name.trim());
+    if (systems.roles) systems.roles.roles_list = systems.roles.roles_list.map(x => ({ emoji: x.emoji.trim(), name: x.name.trim(), role: x.role.trim() })).filter(x => x.role);
+    if (systems.verify) systems.verify.verify_btn_emoji = systems.verify.verify_btn_emoji.trim();
+    return { name: project.bot.name || 'Bot', lang: lang === 'pt' ? 'pt' : 'en', accent: '#7c3aed', statusType: project.bot.statusType, statusText: project.bot.statusText.trim(), commands: clone(project.commands), systems };
+  }
+
+  function botReadme(project, lang) {
+    const say = (p, e) => pick([p, e], lang);
+    const intents = neededIntents(project);
+    const switches = [intents.members && 'Server Members Intent', intents.content && 'Message Content Intent'].filter(Boolean);
+    const list = [...systemCommands(project).map(n => `- \`/${n}\``), ...project.commands.map(c => `- \`${c.prefix}${c.name}\`${c.description ? `: ${c.description}` : ''}`)];
+    return [
+      `# ${project.bot.name || 'Bot'}`, '',
+      say('Bot criado com o Orbbis.', 'Bot created with Orbbis.'), '',
+      `## ${say('Como ligar no computador', 'How to run it on your computer')}`, '',
+      say('1. Instale o Node.js 20 ou mais novo: https://nodejs.org', '1. Install Node.js 20 or newer: https://nodejs.org'),
+      say('2. No Windows, abra `start.bat`. No Linux ou Mac, rode `sh start.sh`.', '2. On Windows, open `start.bat`. On Linux or Mac, run `sh start.sh`.'), '',
+      ...(switches.length ? [say('No Discord Developer Portal, em Bot, ligue antes:', 'In the Discord Developer Portal, under Bot, turn on first:'), '', ...switches.map(s => `- ${s}`), ''] : []),
+      `## ${say('Token', 'Token')}`, '',
+      say('O token fica só no arquivo `.env`. Não envie esse arquivo a ninguém nem ao GitHub. O `.gitignore` já impede isso.', 'The token lives only in the `.env` file. Do not send it to anyone or push it to GitHub. The `.gitignore` already prevents that.'), '',
+      ...(keepsData(project) ? [`## ${say('Dados do bot', 'Bot data')}`, '', say('Avisos, sorteios e enquetes em andamento ficam no arquivo `data.json`, criado pelo bot. Ao trocar o bot por uma versão nova, extraia por cima da mesma pasta ou leve esse arquivo junto.', 'Warnings and running giveaways and polls are kept in `data.json`, created by the bot. When you replace the bot with a new version, extract it over the same folder or bring that file along.'), ''] : []),
+      ...(list.length ? [`## ${say('Comandos', 'Commands')}`, '', ...list, ''] : []),
+    ].join('\n');
+  }
+
+  const HOSTS = {
+    pc: { name: ['Meu computador', 'My computer'] },
+    discloud: { name: 'Discloud', url: 'https://discloud.com' },
+    railway: { name: 'Railway', url: 'https://railway.app' },
+    render: { name: 'Render', url: 'https://render.com' },
+    digitalocean: { name: 'DigitalOcean', url: 'https://www.digitalocean.com' },
+  };
+
+  function botFiles(project, token, host, lang, runtime) {
+    const say = (p, e) => pick([p, e], lang);
+    const id = slug(project.bot.name);
+    const oneLine = v => String(v).replace(/[\r\n]+/g, ' ').trim();
+    const files = [
+      ['index.js', runtime],
+      ['config.json', JSON.stringify(botConfig(project, lang), null, 2)],
+      ['package.json', JSON.stringify({ name: id, version: '1.0.0', private: true, main: 'index.js', scripts: { start: 'node index.js' }, engines: { node: '>=20' }, dependencies: { 'discord.js': '^14.17.0', dotenv: '^16.4.5' } }, null, 2)],
+      ['.env', `TOKEN=${oneLine(token)}\n`],
+      ['.env.example', 'TOKEN=\n'],
+      ['.gitignore', 'node_modules/\n.env\ndata.json*\n'],
+      ['README.md', botReadme(project, lang)],
+    ];
+    const keep = (p, e) => (keepsData(project) ? [say(p, e)] : []);
+    const guide = (name, steps) => files.push([`${say('COMO-HOSPEDAR', 'HOSTING')}.md`, `# ${name}\n\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n`]);
+    const secret = say('Crie a variável `TOKEN` no painel, com o valor que está no arquivo `.env`.', 'Create the `TOKEN` variable in the dashboard, using the value from the `.env` file.');
+    const push = say('Envie esta pasta para um repositório do GitHub. O `.env` fica de fora de propósito.', 'Push this folder to a GitHub repository. `.env` stays out on purpose.');
+    if (host === 'pc') {
+      files.push(
+        // "call" é obrigatório: sem ele o Windows encerra o .bat logo depois do npm
+        ['start.bat', '@echo off\r\ncd /d "%~dp0"\r\ncall npm install\r\nif errorlevel 1 goto end\r\nnode index.js\r\n:end\r\npause\r\n'],
+        ['start.sh', '#!/bin/sh\ncd "$(dirname "$0")" && npm install && node index.js\n'],
+      );
+    } else if (host === 'discloud') {
+      files.push(['discloud.config', `NAME=${oneLine(project.bot.name) || 'Bot'}\nTYPE=bot\nMAIN=index.js\nRAM=100\nVERSION=recommended\nAUTORESTART=true\n`]);
+      guide('Discloud', [say('Entre em https://discloud.com e envie este ZIP sem extrair.', 'Open https://discloud.com and upload this ZIP without extracting it.'), ...keep('Para atualizar o bot, use a opção de commit. Ela mantém os arquivos que não estão no ZIP, como o `data.json`, onde ficam avisos, sorteios e enquetes.', 'To update the bot, use the commit option. It keeps files that are not in the ZIP, such as `data.json`, which stores warnings, giveaways and polls.')]);
+    } else if (host === 'railway') {
+      files.push(['railway.json', JSON.stringify({ deploy: { startCommand: 'node index.js', restartPolicyType: 'ON_FAILURE' } }, null, 2)]);
+      guide('Railway', [push, say('Crie um projeto em https://railway.app a partir desse repositório.', 'Create a project at https://railway.app from that repository.'), secret, ...keep('Adicione um Volume ao serviço, em `/data`. O bot passa a guardar ali avisos, sorteios e enquetes. Sem ele, esses dados podem se perder quando você atualizar o bot.', 'Add a Volume to the service, at `/data`. The bot will keep warnings, giveaways and polls there. Without it, that data can be lost when you update the bot.')]);
+    } else if (host === 'render') {
+      files.push(['render.yaml', `services:\n  - type: worker\n    name: ${id}\n    runtime: node\n    buildCommand: npm install\n    startCommand: node index.js\n    envVars:\n      - key: TOKEN\n        sync: false\n`]);
+      guide('Render', [push, say('Crie um Background Worker em https://render.com com esse repositório.', 'Create a Background Worker at https://render.com with that repository.'), secret, ...keep('O Render apaga os arquivos a cada reinício. Para não perder avisos, sorteios e enquetes, adicione um Disk em `/var/data` (é pago) e crie a variável `DATA_DIR` com o valor `/var/data`.', 'Render erases files on every restart. To keep warnings, giveaways and polls, add a Disk at `/var/data` (paid) and create the `DATA_DIR` variable with the value `/var/data`.')]);
+    } else {
+      guide('DigitalOcean', [say('Crie um Droplet com Ubuntu e instale o Node.js 20.', 'Create an Ubuntu Droplet and install Node.js 20.'), say('Copie esta pasta para o servidor, com o arquivo `.env`.', 'Copy this folder to the server, including `.env`.'), say('Dentro da pasta, rode `npm install` e depois `node index.js`.', 'Inside the folder, run `npm install` and then `node index.js`.')]);
+    }
+    return files;
+  }
+
+  // ZIP sem compressão, feito no próprio navegador
+  const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
+  const crc32 = bytes => { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function makeZip(files, now = new Date()) {
+    const enc = new TextEncoder();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const pack = parts => { const out = new Uint8Array(parts.reduce((n, [size]) => n + size, 0)); const view = new DataView(out.buffer); let at = 0; for (const [size, value] of parts) { if (size === 2) view.setUint16(at, value, true); else view.setUint32(at, value, true); at += size; } return out; };
+    const body = [], central = [];
+    let offset = 0;
+    for (const [name, content] of files) {
+      const n = enc.encode(name), data = enc.encode(content), crc = crc32(data);
+      const common = [[2, 20], [2, 0x0800], [2, 0], [2, time], [2, date], [4, crc], [4, data.length], [4, data.length], [2, n.length], [2, 0]];
+      const head = pack([[4, 0x04034b50], ...common]);
+      body.push(head, n, data);
+      central.push(pack([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]), n);
+      offset += head.length + n.length + data.length;
+    }
+    const size = central.reduce((sum, p) => sum + p.length, 0);
+    const parts = [...body, ...central, pack([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, offset], [2, 0]])];
+    const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+
+  return { TEMPLATES, fromTemplate, hasWork, unfinishedCommands, packProject, unpackProject, SYSTEMS, PREFIXES, STATUS_TYPES, PERMISSIONS, HOSTS, pick, newProject, readProject, cleanCommandName, isUrl, isEmoji, keepsData, activeSystems, systemCommands, commandProblem, findProblems, invitePermissions, inviteUrl, neededIntents, slug, botConfig, botFiles, makeZip };
+})();
+if (typeof module !== 'undefined') module.exports = OrbbisCore;

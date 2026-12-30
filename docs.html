@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-title-en="Docs | Orbbis">Documentação | Orbbis</title>
+<meta name="description" content="Como criar, baixar, hospedar e convidar seu bot do Discord feito no Orbbis.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111112">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&family=Orbitron:wght@800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="icons.js"></script>
+<script src="bot-core.js"></script>
+<script src="site.js"></script>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="./">Orbbis</a>
+  <nav aria-label="Principal" data-en-label="Main">
+    <a href="./#recursos" data-en="Systems">Sistemas</a>
+    <a href="docs" data-en="Docs">Documentação</a>
+    <a href="./#apoiar"><i data-i="kofi"></i><span data-en="Donate">Apoiar</span></a>
+  </nav>
+  <div class="switches"></div>
+  <a class="btn small" href="editor" data-en="Open editor">Abrir editor</a>
+</div></header>
+<div class="doc">
+<aside><nav aria-label="Nesta página" data-en-label="On this page">
+  <a href="#comecar"><i data-i="robot"></i><span data-en="Getting started">Começar</span></a>
+  <a href="#token"><i data-i="token"></i><span data-en="Token">Token</span></a>
+  <a href="#comandos"><i data-i="command"></i><span data-en="Commands">Comandos</span></a>
+  <a href="#sistemas"><i data-i="systems"></i><span data-en="Systems">Sistemas</span></a>
+  <a href="#rodar"><i data-i="bat"></i><span data-en="Running the bot">Ligar o bot</span></a>
+  <a href="#hospedar"><i data-i="discloud"></i><span data-en="Hosting">Hospedar</span></a>
+  <a href="#problemas"><i data-i="info"></i><span data-en="Troubleshooting">Problemas comuns</span></a>
+</nav></aside>
+<main>
+<h1 data-en="Documentation">Documentação</h1>
+<div class="pt">
+<p class="lede">Do token ao bot ligado, com o que costuma dar errado no caminho.</p>
+<h2 id="comecar">Começar</h2>
+<p>O Orbbis monta o bot dentro do seu navegador e entrega um ZIP com o código. O bot é feito em Node.js, com a biblioteca discord.js. Ele roda no seu computador ou em uma hospedagem, não no Orbbis.</p>
+<ol>
+<li>Crie um aplicativo no <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> e copie o token em Bot, Reset Token.</li>
+<li>Cole o token no <a href="editor">editor</a>, escreva comandos e ligue os sistemas. Se preferir, comece com um <a href="./#modelos">bot já montado</a> e troque os textos.</li>
+<li>Teste os comandos no chat do editor. Ele responde como o bot, sem precisar ligar nada.</li>
+<li>Baixe o ZIP e ligue o bot.</li>
+<li>Abra o link de convite do último passo e escolha o servidor.</li>
+</ol>
+<h2 id="token">Token</h2>
+<p>O token é a senha do bot. Quem tem o token controla o bot.</p>
+<ul>
+<li>O editor não guarda o token. Ao voltar ao site ou abrir um projeto salvo, você cola de novo.</li>
+<li>No ZIP, ele fica só no arquivo <code>.env</code>. Não envie esse arquivo nem o ZIP a ninguém.</li>
+<li>Se vazar, use Reset Token no Developer Portal. O token antigo para de funcionar na hora.</li>
+</ul>
+<h3>Chaves do Developer Portal</h3>
+<p>Alguns sistemas precisam de uma permissão extra, em Bot, Privileged Gateway Intents. O passo de download mostra quais ligar no seu caso.</p>
+<ul>
+<li><b>Server Members Intent:</b> boas-vindas, despedida, cargo automático e registros de entrada e saída.</li>
+<li><b>Message Content Intent:</b> auto-moderação, comandos com prefixo diferente de / e registros de mensagens.</li>
+</ul>
+<h2 id="comandos">Comandos</h2>
+<p>Com <code>/</code>, o comando aparece no menu do Discord. Com <code>!</code>, <code>?</code>, <code>.</code>, <code>+</code> ou <code>-</code>, a pessoa digita no chat.</p>
+<p>Na resposta você pode usar a formatação do Discord e estes atalhos:</p>
+<ul>
+<li><code>{user}</code> menciona quem usou o comando</li>
+<li><code>{username}</code> escreve o nome da pessoa</li>
+<li><code>{server}</code> escreve o nome do servidor</li>
+<li><code>{membercount}</code> escreve o número de membros</li>
+</ul>
+<h2 id="sistemas">Sistemas</h2>
+<p>Canais e cargos aceitam o nome ou o ID. O nome precisa ser igual ao do servidor, e o canal precisa existir. Se o bot não encontrar, ele avisa na janela onde está rodando.</p>
+<p>Avisos de moderação, sorteios e enquetes em andamento ficam no arquivo <code>data.json</code>, ao lado do bot. Se ele reiniciar, continua de onde parou, e o que venceu com ele desligado termina assim que ele volta.</p>
+<p>Só quem pode gerenciar o servidor cria sorteios. Nas opções, você pode escolher um cargo que também consegue.</p>
+<h3>Palavras proibidas</h3>
+<p>A auto-moderação compara a palavra inteira, então proibir uma palavra curta não apaga outra que só contém ela. Para pegar variações, use <code>*</code>: <code>chat*</code> bloqueia chato e chatice.</p>
+<h3>Cargos por botão</h3>
+<ol>
+<li>Crie os cargos no servidor.</li>
+<li>No editor, ligue Cargos por botão e escreva o nome de cada cargo.</li>
+<li>Com o bot ligado, use <code>/roles</code>. Ele publica o painel e avisa se algum cargo ficou de fora.</li>
+</ol>
+<p>Por segurança, cargos com permissões de equipe, como banir ou gerenciar o servidor, não podem ser dados por botão.</p>
+<h3>Verificação</h3>
+<ol>
+<li>Crie o cargo de verificado, sem permissões de equipe.</li>
+<li>Deixe o canal da verificação visível para todos, mas sem poder escrever.</li>
+<li>Nos outros canais, tire Ver canal de @everyone e ligue para o cargo de verificado.</li>
+<li>Use <code>/verify</code> para publicar o painel.</li>
+</ol>
+<p>Dê o cargo também a quem já está no servidor, ou essas pessoas deixam de ver os canais até clicar no botão.</p>
+<h2 id="rodar">Ligar o bot no computador</h2>
+<ol>
+<li>Instale o <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, versão 20 ou mais nova.</li>
+<li>Extraia o ZIP em uma pasta.</li>
+<li>No Windows, abra <code>start.bat</code>. No Linux ou Mac, rode <code>sh start.sh</code>.</li>
+</ol>
+<p>Para fazer à mão, abra um terminal na pasta:</p>
+<pre><code>npm install
+node index.js</code></pre>
+<p>Para mudar o bot depois, edite o <code>config.json</code> ou abra o projeto no editor e baixe de novo.</p>
+<h2 id="hospedar">Hospedar</h2>
+<p>No seu computador, o bot desliga junto com ele. Para ficar sempre ligado, escolha uma hospedagem no passo de download. O ZIP já sai preparado, com um arquivo <code>COMO-HOSPEDAR.md</code>.</p>
+<p>Planos e preços mudam, então confira no site de cada uma. Em Railway e Render, o código passa pelo GitHub: o <code>.env</code> fica de fora e o token é cadastrado no painel da hospedagem.</p>
+<p>Para o <code>data.json</code> não se perder, o Railway precisa de um Volume e o Render, de um Disk pago. O arquivo <code>COMO-HOSPEDAR.md</code> mostra como. Na Discloud, atualize o bot com o commit.</p>
+<p>No seu computador, extraia a versão nova por cima da mesma pasta.</p>
+<h2 id="problemas">Problemas comuns</h2>
+<h3>"O Discord recusou a conexão"</h3>
+<p>Falta ligar as chaves do Developer Portal. A janela do bot diz quais.</p>
+<h3>O bot está online, mas o comando com / não aparece</h3>
+<p>Feche e abra o Discord. Se continuar, convide o bot de novo pelo link do editor.</p>
+<h3>O bot não consegue punir ou dar cargo</h3>
+<p>Em Configurações do servidor, Cargos, arraste o cargo do bot para cima do cargo da pessoa.</p>
+<h3>Ainda não resolveu</h3>
+<p>Pergunte no <a href="https://discord.gg/3ePFQtkdzm" target="_blank" rel="noopener">Discord do Orbbis</a>. Nunca mande o token junto.</p>
+</div>
+<div class="en">
+<p class="lede">From the token to a running bot, including what usually goes wrong.</p>
+<h2>Getting started</h2>
+<p>Orbbis puts the bot together inside your browser and gives you a ZIP with the code. The bot is written in Node.js with the discord.js library. It runs on your computer or on a host, not on Orbbis.</p>
+<ol>
+<li>Create an application in the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> and copy the token under Bot, Reset Token.</li>
+<li>Paste the token in the <a href="editor">editor</a>, write commands and turn on systems. Or start from a <a href="./#modelos">ready-made bot</a> and change the texts.</li>
+<li>Try the commands in the editor chat. It answers like the bot, with nothing to turn on.</li>
+<li>Download the ZIP and start the bot.</li>
+<li>Open the invite link in the last step and choose the server.</li>
+</ol>
+<h2>Token</h2>
+<p>The token is the bot's password. Whoever has it controls the bot.</p>
+<ul>
+<li>The editor does not store the token. When you come back or open a saved project, you paste it again.</li>
+<li>In the ZIP it is only in the <code>.env</code> file. Do not send that file or the ZIP to anyone.</li>
+<li>If it leaks, use Reset Token in the Developer Portal. The old token stops working right away.</li>
+</ul>
+<h3>Developer Portal switches</h3>
+<p>Some systems need an extra permission under Bot, Privileged Gateway Intents. The download step shows which ones you need.</p>
+<ul>
+<li><b>Server Members Intent:</b> welcome, goodbye, auto role, and join and leave logs.</li>
+<li><b>Message Content Intent:</b> auto-moderation, commands with a prefix other than /, and message logs.</li>
+</ul>
+<h2>Commands</h2>
+<p>With <code>/</code>, the command shows up in the Discord menu. With <code>!</code>, <code>?</code>, <code>.</code>, <code>+</code> or <code>-</code>, people type it in chat.</p>
+<p>Replies accept Discord formatting and these shortcuts:</p>
+<ul>
+<li><code>{user}</code> mentions whoever used the command</li>
+<li><code>{username}</code> writes their name</li>
+<li><code>{server}</code> writes the server name</li>
+<li><code>{membercount}</code> writes the number of members</li>
+</ul>
+<h2>Systems</h2>
+<p>Channels and roles accept a name or an ID. The name must match the server, and the channel must exist. If the bot cannot find it, it says so in the window where it is running.</p>
+<p>Moderation warnings and running giveaways and polls are kept in the <code>data.json</code> file, next to the bot. If it restarts, it picks up where it stopped, and anything that expired while it was off ends as soon as it is back.</p>
+<p>Only people who can manage the server can start giveaways. In the options you can pick a role that can do it too.</p>
+<h3>Banned words</h3>
+<p>Auto-moderation compares whole words, so banning a short word does not remove a longer one that contains it. To catch variations, use <code>*</code>: <code>spam*</code> blocks spammer and spamming.</p>
+<h3>Button roles</h3>
+<ol>
+<li>Create the roles in the server.</li>
+<li>In the editor, turn on Button roles and write the name of each role.</li>
+<li>With the bot running, use <code>/roles</code>. It posts the panel and tells you if a role was left out.</li>
+</ol>
+<p>For safety, roles with staff permissions, such as banning or managing the server, cannot be given by a button.</p>
+<h3>Verification</h3>
+<ol>
+<li>Create the verified role, without staff permissions.</li>
+<li>Keep the verification channel visible to everyone, but read-only.</li>
+<li>In the other channels, turn off View Channel for @everyone and turn it on for the verified role.</li>
+<li>Use <code>/verify</code> to post the panel.</li>
+</ol>
+<p>Give the role to people who are already in the server too, or they will stop seeing the channels until they click the button.</p>
+<h2>Running the bot on your computer</h2>
+<ol>
+<li>Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, version 20 or newer.</li>
+<li>Extract the ZIP into a folder.</li>
+<li>On Windows, open <code>start.bat</code>. On Linux or Mac, run <code>sh start.sh</code>.</li>
+</ol>
+<p>To do it by hand, open a terminal in the folder:</p>
+<pre><code>npm install
+node index.js</code></pre>
+<p>To change the bot later, edit <code>config.json</code>, or open the project in the editor and download it again.</p>
+<h2>Hosting</h2>
+<p>On your computer, the bot turns off when the computer does. To keep it on, pick a host in the download step. The ZIP comes ready, with a <code>HOSTING.md</code> file.</p>
+<p>Plans and prices change, so check each site. On Railway and Render the code goes through GitHub: <code>.env</code> stays out and the token is added in the host's dashboard.</p>
+<p>To keep <code>data.json</code>, Railway needs a Volume and Render needs a paid Disk. The <code>HOSTING.md</code> file shows how. On Discloud, update the bot with commit.</p>
+<p>On your computer, extract the new version over the same folder.</p>
+<h2>Troubleshooting</h2>
+<h3>"Discord refused the connection"</h3>
+<p>The Developer Portal switches are off. The bot window says which ones.</p>
+<h3>The bot is online but the / command is missing</h3>
+<p>Close and reopen Discord. If it is still missing, invite the bot again with the editor link.</p>
+<h3>The bot cannot punish or give roles</h3>
+<p>In Server Settings, Roles, drag the bot's role above the member's role.</p>
+<h3>Still stuck</h3>
+<p>Ask on the <a href="https://discord.gg/3ePFQtkdzm" target="_blank" rel="noopener">Orbbis Discord</a>. Never send your token.</p>
+</div>
+</main>
+</div>
+<footer class="foot"><div class="wrap">
+  <a class="logo" href="./">Orbbis</a>
+  <span class="by" data-en="Made by xqops">Feito por xqops</span>
+  <a href="docs"><i data-i="docs"></i><span data-en="Docs">Documentação</span></a>
+  <a href="https://discord.gg/3ePFQtkdzm" target="_blank" rel="noopener"><i data-i="discord"></i>Discord</a>
+  <a href="https://ko-fi.com/xqops" target="_blank" rel="noopener"><i data-i="kofi"></i>Ko-fi</a>
+  <a href="privacy" data-en="Privacy">Privacidade</a>
+</div></footer>
+<script>
+// Os links do índice levam ao título do idioma que está na tela
+document.querySelector('.doc aside').addEventListener('click', e => {
+  const links = [...document.querySelectorAll('.doc aside a')], i = links.indexOf(e.target);
+  if (i < 0 || Site.lang === 'pt') return;
+  e.preventDefault();
+  document.querySelectorAll('.en > h2')[i].scrollIntoView();
+});
+</script>
+</body>
+</html>
