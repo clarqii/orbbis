@@ -1,75 +1,77 @@
-<a href="https://clarqii.github.io/orbbis/"><img src=".github/readme/abertura.gif" width="100%" alt="Orbbis: crie seu bot de Discord sem programar. Partículas formam a logo, um quebra-cabeça, um escudo, um ticket e um presente."></a>
+<a href="https://clarqii.github.io/orbbis/"><img src=".github/readme/banner.gif" width="100%" alt="Orbbis: make your Discord bot without coding. Particles form the logo, a puzzle piece, a shield, a ticket and a gift."></a>
 
 <p align="center">
-  <a href="https://clarqii.github.io/orbbis/editor"><b>Abrir o editor</b></a> &nbsp;&nbsp;&nbsp;
-  <a href="https://clarqii.github.io/orbbis/docs">Documentação</a> &nbsp;&nbsp;&nbsp;
+  <a href="https://clarqii.github.io/orbbis/editor"><b>Open the editor</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://clarqii.github.io/orbbis/docs">Docs</a> &nbsp;&nbsp;&nbsp;
   <a href="https://discord.gg/3ePFQtkdzm">Discord</a> &nbsp;&nbsp;&nbsp;
-  <a href="https://ko-fi.com/xqops">Apoiar</a>
+  <a href="https://ko-fi.com/xqops">Donate</a>
 </p>
 
-Escolha o que o bot faz, veja como fica no Discord e baixe pronto para ligar. É grátis, não precisa de conta e funciona em português e inglês.
+<p align="center">English &nbsp;|&nbsp; <a href="README.pt-BR.md">Português</a></p>
+
+Choose what the bot does, see how it looks on Discord and download it ready to run. It is free, needs no account and works in English and Portuguese.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/editor-claro.png">
-  <img src=".github/readme/editor-escuro.png" width="100%" alt="Editor do Orbbis com sistemas ligados, a prévia do aviso de nível e o chat de teste respondendo">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/editor-light.png">
+  <img src=".github/readme/editor-dark.png" width="100%" alt="Orbbis editor with systems turned on, a preview of the level up message and the test chat replying">
 </picture>
 
-## Quatorze sistemas para ligar
+## Fourteen systems to turn on
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/welcome.svg" width="28" height="28" alt=""><br><b>Boas-vindas</b><br>Recebe cada pessoa que entra.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/goodbye.svg" width="28" height="28" alt=""><br><b>Despedida</b><br>Avisa quando alguém sai.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/levels.svg" width="28" height="28" alt=""><br><b>Níveis</b><br>Dá XP a quem conversa e cargos a quem sobe.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/welcome.svg" width="28" height="28" alt=""><br><b>Welcome</b><br>Greets everyone who joins.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/goodbye.svg" width="28" height="28" alt=""><br><b>Goodbye</b><br>Lets you know when someone leaves.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/levels.svg" width="28" height="28" alt=""><br><b>Levels</b><br>XP for chatting and roles for leveling up.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/economy.svg" width="28" height="28" alt=""><br><b>Economia</b><br>Moeda própria, prêmio diário e loja de cargos.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/automod.svg" width="28" height="28" alt=""><br><b>Auto-moderação</b><br>Apaga palavras proibidas, convites e spam.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/moderation.svg" width="28" height="28" alt=""><br><b>Moderação</b><br>Bane, silencia e avisa, com punição automática.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/economy.svg" width="28" height="28" alt=""><br><b>Economy</b><br>Your own currency, daily reward and role shop.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/automod.svg" width="28" height="28" alt=""><br><b>Auto-moderation</b><br>Removes banned words, invites and spam.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/moderation.svg" width="28" height="28" alt=""><br><b>Moderation</b><br>Ban, mute and warn, with automatic punishment.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/logs.svg" width="28" height="28" alt=""><br><b>Registros</b><br>Guarda entradas, saídas e mensagens alteradas.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/autorole.svg" width="28" height="28" alt=""><br><b>Cargo automático</b><br>Dá um cargo a quem acabou de entrar.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/roles.svg" width="28" height="28" alt=""><br><b>Cargos por botão</b><br>Cada pessoa escolhe os seus clicando.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/logs.svg" width="28" height="28" alt=""><br><b>Server logs</b><br>Records joins, leaves and changed messages.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/autorole.svg" width="28" height="28" alt=""><br><b>Auto role</b><br>Gives a role to new members.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/roles.svg" width="28" height="28" alt=""><br><b>Button roles</b><br>Members pick their own roles with a click.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/verify.svg" width="28" height="28" alt=""><br><b>Verificação</b><br>Libera o servidor para quem clicar.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/tickets.svg" width="28" height="28" alt=""><br><b>Tickets</b><br>Abre um canal privado para cada pedido.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/giveaway.svg" width="28" height="28" alt=""><br><b>Sorteios</b><br>Sorteia um prêmio entre quem reagir.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/verify.svg" width="28" height="28" alt=""><br><b>Verification</b><br>Opens the server to whoever clicks.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/tickets.svg" width="28" height="28" alt=""><br><b>Tickets</b><br>A private channel for each request.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/giveaway.svg" width="28" height="28" alt=""><br><b>Giveaways</b><br>Picks a winner among people who react.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src=".github/readme/icons/polls.svg" width="28" height="28" alt=""><br><b>Enquetes</b><br>Pergunta algo e conta os votos.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/info.svg" width="28" height="28" alt=""><br><b>Informações</b><br>Comandos sobre o servidor e os membros.</td>
-<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Seus comandos</b><br>Com texto, cartão, cor e imagem.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/polls.svg" width="28" height="28" alt=""><br><b>Polls</b><br>Asks a question and counts the votes.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/info.svg" width="28" height="28" alt=""><br><b>Server info</b><br>Commands about the server and its members.</td>
+<td width="33%" valign="top"><img src=".github/readme/icons/command.svg" width="28" height="28" alt=""><br><b>Your commands</b><br>With text, embeds, colors and images.</td>
 </tr>
 </table>
 
-## Do zero ao bot ligado
+## From zero to a running bot
 
-1. **Cole o token** do bot que você criou no [Discord Developer Portal](https://discord.com/developers/applications).
-2. **Monte** os comandos e ligue os sistemas. O chat de teste responde como o bot vai responder.
-3. **Baixe o ZIP** já preparado para o lugar onde ele vai rodar.
-4. **Convide** o bot para o servidor com o link pronto.
+1. **Paste the token** of the bot you created in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. **Build it**: write your commands and turn on systems. The test chat replies the way your bot will.
+3. **Download the ZIP**, already set up for the place where it will run.
+4. **Invite** the bot to your server with the ready-made link.
 
-O ZIP sai com o passo a passo para o seu computador, Discloud, Railway, Render ou DigitalOcean.
+The ZIP comes with step-by-step instructions for your computer, Discloud, Railway, Render or DigitalOcean.
 
-## O seu token fica com você
+## Your token stays with you
 
-O Orbbis não tem servidor. Tudo acontece no navegador, e o token só vai para o próprio Discord, para mostrar o nome e a foto do bot. Ele não é salvo e não entra no link de compartilhar. No ZIP, fica apenas no arquivo `.env`. As imagens que você enviar pelo editor ficam hospedadas no ImgBB. Mais detalhes na [página de privacidade](https://clarqii.github.io/orbbis/privacy).
+Orbbis has no server. Everything happens in your browser, and the token only goes to Discord itself, to show the bot name and picture. It is not saved and it is not part of share links. In the ZIP, it lives only in the `.env` file. Images you upload in the editor are hosted on ImgBB. See the [privacy page](https://clarqii.github.io/orbbis/privacy) for details.
 
-## Por dentro
+## Under the hood
 
-HTML, CSS e JavaScript puros, sem dependências e sem etapa de build.
+Plain HTML, CSS and JavaScript, with no dependencies and no build step.
 
-| Arquivo | O que faz |
+| File | What it does |
 |---|---|
-| `bot-core.js` | Sistemas, validação, permissões e o ZIP |
-| `bot-runtime.js` | O código que roda dentro de cada bot, com [discord.js](https://discord.js.org) |
-| `editor.js` | A tela do editor |
-| `chat.js` | O chat de teste |
-| `stage.js` | As partículas em 3D, em WebGL |
-| `site.js` | Idioma, tema e a prévia do Discord |
+| `bot-core.js` | Systems, validation, permissions and the ZIP |
+| `bot-runtime.js` | The code that runs inside each bot, with [discord.js](https://discord.js.org) |
+| `editor.js` | The editor screen |
+| `chat.js` | The test chat |
+| `stage.js` | The 3D particles, in WebGL |
+| `site.js` | Language, theme and the Discord preview |
 
-## Créditos
+## Credits
 
-Ícones do [Phosphor Icons](https://phosphoricons.com) (MIT) e logotipos do [Simple Icons](https://simpleicons.org) (CC0). O Orbbis não é afiliado ao Discord.
+Icons by [Phosphor Icons](https://phosphoricons.com) (MIT) and logos by [Simple Icons](https://simpleicons.org) (CC0). Orbbis is not affiliated with Discord.
